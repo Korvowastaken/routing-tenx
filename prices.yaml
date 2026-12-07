@@ -1,0 +1,89 @@
+# List prices, USD per million tokens. Checked 2026-12-07 against the providers' own
+# price pages (see research/research-providers.md for each source).
+#
+# input       uncached input tokens
+# cacheRead   tokens read from the prompt cache
+# cacheWrite  tokens written to the prompt cache (shortest lifetime). For providers with
+#             no write fee this equals `input`.
+# output      output tokens, including reasoning
+# cacheTtlSeconds  how long an unused cache entry lives. Anthropic counts it from the
+#             START of the request that wrote or read the entry.
+# above       price steps: when a request's prompt (input + cacheRead + cacheWrite) is
+#             above `tokens`, every rate in that request is multiplied by `multiplier`.
+# effortChangeKeepsCache  whether Pi can change reasoning effort mid-session without
+#             losing the cache (Pi sends effort as a mid-conversation message).
+#
+# We pay $0 on subscriptions; these prices turn reported tokens into list-price estimates.
+
+checked: 2026-12-07
+
+models:
+  gpt-6.2-astra:
+    provider: openai
+    input: 8.00
+    cacheRead: 0.40
+    cacheWrite: 10.00
+    output: 40.00
+    cacheTtlSeconds: 1800
+    above: [{ tokens: 272000, multiplier: 2 }]
+    effortChangeKeepsCache: true
+  gpt-6.2-sol:
+    provider: openai
+    input: 2.00
+    cacheRead: 0.10
+    cacheWrite: 2.50
+    output: 10.00
+    cacheTtlSeconds: 1800
+    above: [{ tokens: 272000, multiplier: 2 }]
+    effortChangeKeepsCache: true
+  gpt-6.1-terra:
+    provider: openai
+    input: 1.00
+    cacheRead: 0.05
+    cacheWrite: 1.25
+    output: 5.00
+    cacheTtlSeconds: 1800
+    above: [{ tokens: 272000, multiplier: 2 }]
+    effortChangeKeepsCache: true
+  gpt-6-luna:
+    provider: openai
+    input: 0.10
+    cacheRead: 0.01
+    cacheWrite: 0.125
+    output: 0.50
+    cacheTtlSeconds: 1800
+    effortChangeKeepsCache: true
+  # Peak-hour prices (the higher ones) so estimates are never optimistic.
+  deepseek-v4.1-flash:
+    provider: deepseek
+    input: 0.30
+    cacheRead: 0.006
+    cacheWrite: 0.30
+    output: 1.20
+    cacheTtlSeconds: 3600
+    effortChangeKeepsCache: false
+  claude-opus-5-5:
+    provider: anthropic
+    input: 4.00
+    cacheRead: 0.20
+    cacheWrite: 5.00
+    output: 20.00
+    cacheTtlSeconds: 300
+    effortChangeKeepsCache: true
+  claude-sonnet-5-5:
+    provider: anthropic
+    input: 2.00
+    cacheRead: 0.10
+    cacheWrite: 2.50
+    output: 10.00
+    cacheTtlSeconds: 300
+    effortChangeKeepsCache: true
+  claude-haiku-5-5:
+    provider: anthropic
+    input: 0.10
+    cacheRead: 0.01
+    cacheWrite: 0.125
+    output: 0.50
+    cacheTtlSeconds: 300
+    above: [{ tokens: 100000, multiplier: 5 }]
+    effortChangeKeepsCache: true

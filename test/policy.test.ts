@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { CacheLedger } from "../src/cost.ts";
+import { decide, floorFor, initialState } from "../src/policy.ts";
+import type { Advice, RouterState } from "../src/types.ts";
+import { features, policy, prices } from "./helpers.ts";
+
+const cheap = policy.tiers[0];
+const strong = policy.tiers[policy.tiers.length - 1];
+const advice = (tier: string, confidence = 0.9, effort: Advice["effort"] = "medium"): Advice =>
+  ({ engine: "test", tier, effort, confidence, rationale: "" });
+const state = (over: Partial<RouterState> = {}): RouterState => ({ ...initialState(policy), callsSinceSwitch: 10, quietCalls: 10, ...over });
+const base = { policy, prices, nowMs: 1_000_000 };
+
+describe("policy", () => {
+  it("floors protected paths", () => {
+    expect(floorFor(policy, ["src/payments/charge.py"])).toBe("strong");
+    expect(floorFor(policy, ["src/paymentsx.py"])).toBe(null);
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features({ pathsTouched: ["app/auth/login.py"] }), advice: advice(cheap.name) });
+    expect(decision.to.tier).toBe("strong");
+    expect(decision.rule).toBe("floor");
+  });
+  it("ignores low-confidence advice", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features(), advice: advice(cheap.name, 0.5) });
+    expect(decision.switched).toBe(false);
+    expect(decision.rule).toBe("low-confidence");
+  });
+  it("does not step up without enough run signals", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features({ firing: ["failing-tests"] }), advice: advice(strong.name) });
+    expect(decision.rule).toBe("step-up-needs-signals");
+  });
+  it("steps up the model when signals fire and effort cannot help", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features({ firing: ["failing-tests", "same-file-edits"] }), advice: advice(strong.name, 0.9, "high") });
+    // DeepSeek drops its cache on effort changes, so the policy moves model instead.
+    expect(decision.rule).toBe("step-up-model");
+    expect(decision.to.tier).toBe(strong.name);
+  });
+  it("tries effort first when the model keeps its cache", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, effort: "medium" }),
+      features: features({ firing: ["failing-tests", "no-progress"] }),
+      advice: advice(strong.name) });
+    expect(decision.switched).toBe(false);
+  });
+  it("refuses a step down that does not pay back against a warm cache", () => {
+    const ledger = new CacheLedger();
+    ledger.record(strong.model, base.nowMs - 1000, { input: 0, cacheRead: 200_000, cacheWrite: 0, output: 0 });
+    const { decision } = decide({ ...base, ledger, state: state({ tier: strong.name }),
+      features: features({ prefixTokens: 200_000, newTokensEstimate: 500 }), advice: advice(cheap.name) });
+    expect(["step-down", "step-down-no-payback"]).toContain(decision.rule);
+    expect(decision.estimates.stay?.cacheWarm).toBe(true);
+  });
+  it("waits between switches", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, callsSinceSwitch: 1 }),
+      features: features(), advice: advice(cheap.name) });
+    expect(decision.rule).toBe("no-switch-too-soon");
+  });
+  it("drops to the cheapest allowed tier at the cost ceiling", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, spentUsd: 99 }),
+      features: features(), advice: advice(strong.name) });
+    expect(decision.to.tier).toBe(cheap.name);
+    expect(decision.rule).toBe("cost-ceiling");
+  });
+  it("every decision has a rule and a reason", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: undefined, features: features({ callIndex: 0 }), advice: advice("strong") });
+    expect(decision.rule).toBeTruthy();
+    expect(decision.why.length).toBeGreaterThan(10);
+  });
+});

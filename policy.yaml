@@ -1,0 +1,59 @@
+# Copperline routing policy. POLICY.md explains every rule in plain words.
+# The engine only gives advice. This file decides.
+version: 0.1.0
+
+# Tiers, cheapest first. Each tier names one model as provider/model-id, as Pi knows it,
+# and the price-sheet entry (prices.yaml) used to estimate its cost.
+# Fill in the model ids your own logins give you (run `pi --list-models`).
+tiers:
+  - name: cheap
+    model: openrouter/deepseek/deepseek-v4.1-flash
+    prices: deepseek-v4.1-flash
+  - name: strong
+    model: openai-codex/gpt-6.2-sol
+    prices: gpt-6.2-sol
+
+# The tier a task starts on, and the model `/route off` pins.
+startTier: strong
+pinnedModel: openai-codex/gpt-6.2-sol
+
+# Spend limits, in list-price US dollars per task.
+costCeilingPerTask: 3.00
+
+# Soft target for the median time of one model call, in seconds. When the current
+# model is slower than this and nothing forces a higher tier, the policy lowers effort.
+latencyTargetSeconds: 60
+
+# Work in these paths never runs below the named tier, whatever the engine or the task
+# text says. A path counts once the agent has read or edited a file under it.
+floors:
+  - paths: ["payments/", "auth/", "billing/", "crypto/"]
+    minTier: strong
+
+# Engine advice is ignored below this confidence.
+minEngineConfidence: 0.8
+
+stepUp:
+  # Move up one tier when at least this many run signals are firing at once.
+  signalsNeeded: 2
+  # Before changing model, try raising effort if the model keeps its cache on effort changes.
+  effortFirst: true
+
+stepDown:
+  # Move down one tier only after this many calls in a row with no signal firing...
+  quietCalls: 3
+  # ...and only if the switch pays back within this many calls.
+  paybackCalls: 8
+
+noSwitch:
+  # After any model change, stay at least this many calls.
+  minCallsBetweenSwitches: 3
+  # Never switch models more often than this in one task.
+  maxSwitchesPerTask: 6
+
+# Run signals and their thresholds.
+signals:
+  failedCommandsInRow: 2      # the last N commands all failed
+  failingTestRuns: 2          # the last N test runs had failures
+  sameFileEdits: 3            # the same file edited N times in the last 6 edits
+  callsWithoutProgress: 6     # N calls with no edit and no new passing test

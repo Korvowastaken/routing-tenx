@@ -1,0 +1,232 @@
+// Pi glue. Registers the virtual model `router/auto`: before every request Pi asks it which
+// real model and effort to use. The decision itself is in policy.ts; this file feeds it
+// features and cache state, writes traces and receipts, and adds the /route command.
+//
+// Environment:
+//   ROUTE_POLICY / ROUTE_PRICES  policy and price files (default: the ones next to src/)
+//   ROUTE_ENGINE                 rules (default) | jev
+//   ROUTE_OFF=1                  off switch: every call goes to the policy's pinned model
+//   ROUTE_TRACE_DIR              where traces and receipts go (default ./traces)
+// A route.json next to package.json ({engine, off, traceDir}) sets the same defaults; the
+// Harbor adapter writes one. Environment variables win over it.
+
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { CacheLedger, actualCost, type LedgerEntry } from "./cost.ts";
+import { makeJevEngine } from "./engines/jev.ts";
+import { rulesEngine } from "./engines/rules.ts";
+import { extractFeatures, type PiMessage } from "./features.ts";
+import { decide, loadPolicy, loadPrices } from "./policy.ts";
+import { TraceWriter } from "./trace.ts";
+import type { Advice, Decision, Engine, ModelPrices, RouterState } from "./types.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+interface SessionState {
+  router: RouterState;
+  ledger: Record<string, LedgerEntry>;
+}
+
+interface CallRecord {
+  model: string;
+  tier: string | null;
+  usage: { input: number; cacheRead: number; cacheWrite: number; output: number };
+  listUsd: number;
+  pinnedUsd: number; // the same tokens priced at the pinned model, for the receipt
+}
+
+export default function (pi: ExtensionAPI) {
+  const policyPath = process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml");
+  const policy = loadPolicy(policyPath);
+  const prices = loadPrices(process.env.ROUTE_PRICES ?? join(ROOT, "prices.yaml"));
+  const fileCfg: { engine?: string; off?: boolean; traceDir?: string } =
+    existsSync(join(ROOT, "route.json")) ? JSON.parse(readFileSync(join(ROOT, "route.json"), "utf8")) : {};
+  const traceDir = process.env.ROUTE_TRACE_DIR ?? fileCfg.traceDir ?? join(process.cwd(), "traces");
+
+  let hostCtx: ExtensionContext | undefined;
+  const engines: Record<string, Engine> = {
+    rules: rulesEngine,
+    jev: makeJevEngine(() => hostCtx, (u) => trace?.write("engine_usage", { engine: "jev", usage: u })),
+  };
+  let engineName = process.env.ROUTE_ENGINE ?? fileCfg.engine ?? "rules";
+  let off = process.env.ROUTE_OFF !== undefined ? process.env.ROUTE_OFF === "1" : fileCfg.off === true;
+  let ledger = new CacheLedger();
+  let spentUsd = 0;
+  let trace: TraceWriter | undefined;
+  let lastDecision: Decision | undefined;
+  let switches = 0;
+  const calls: CallRecord[] = [];
+
+  const pricesFor = (model: string): ModelPrices | undefined => {
+    const tier = policy.tiers.find((t) => t.model === model);
+    if (tier) return prices.models[tier.prices];
+    const id = model.split("/").pop()!;
+    return prices.models[id];
+  };
+  const pinnedPrices = () => pricesFor(policy.pinnedModel);
+
+  const find = (ctx: ExtensionContext, full: string) => {
+    const i = full.indexOf("/");
+    const m = ctx.modelRegistry.find(full.slice(0, i), full.slice(i + 1));
+    if (!m) throw new Error(`router: model ${full} is not in Pi's catalog (check policy.yaml against pi --list-models)`);
+    return m;
+  };
+
+  pi.on("session_start", async (_e, ctx) => {
+    hostCtx = ctx;
+    trace = new TraceWriter(traceDir, ctx.sessionManager.getSessionId());
+    trace.write("plugin_loaded", { policyVersion: policy.version, policyPath, engine: engineName, off, pricesChecked: prices.checked });
+  });
+
+  pi.registerVirtualModel<SessionState>({
+    provider: "router",
+    id: "auto",
+    name: "Routed (policy.yaml)",
+    thinkingLevels: ["minimal", "low", "medium", "high", "xhigh"],
+    contextWindow: 272_000,
+    maxTokens: 64_000,
+    async route(request, ctx) {
+      hostCtx = ctx;
+      if (request.state && Object.keys(ledger.toJSON()).length === 0) {
+        ledger = CacheLedger.fromJSON(request.state.ledger); // resumed session
+        spentUsd = Math.max(spentUsd, request.state.router.spentUsd);
+      }
+
+      // Off switch, and requests outside the agent loop (compaction summaries): pinned model.
+      if (off || request.reason === "direct") {
+        trace?.write("route", { reason: request.reason, off, to: policy.pinnedModel });
+        return { model: find(ctx, policy.pinnedModel), thinkingLevel: request.thinkingLevel, state: request.state };
+      }
+
+      const features = extractFeatures(request.messages as unknown as PiMessage[], policy);
+      const engine = engines[engineName] ?? rulesEngine;
+      let advice: Advice;
+      try {
+        advice = await engine.suggest(features, policy);
+      } catch (err) {
+        advice = await rulesEngine.suggest(features, policy);
+        advice = { ...advice, rationale: `${engine.name} failed (${String(err)}); rules used instead. ${advice.rationale}` };
+      }
+      const prev = request.state?.router;
+      const { decision, state } = decide({
+        features, advice, policy, prices, ledger, nowMs: Date.now(),
+        state: prev ? { ...prev, spentUsd } : undefined,
+      });
+      lastDecision = decision;
+      if (decision.switched) switches++;
+      trace?.write("decision", { reason: request.reason, ...decision });
+
+      const model = find(ctx, decision.to.model);
+      const thinkingLevel = (model.reasoning ? decision.to.effort : request.thinkingLevel) as typeof request.thinkingLevel;
+      return { model, thinkingLevel, state: { router: state, ledger: ledger.toJSON() } };
+    },
+  });
+
+  pi.on("message_end", async (e) => {
+    const m = e.message as any;
+    if (m?.role !== "assistant" || !m.usage) return;
+    const full = `${m.provider}/${m.model}`;
+    const usage = { input: m.usage.input ?? 0, cacheRead: m.usage.cacheRead ?? 0, cacheWrite: m.usage.cacheWrite ?? 0, output: m.usage.output ?? 0 };
+    ledger.record(full, m.timestamp ?? Date.now(), usage);
+    const p = pricesFor(full);
+    const pp = pinnedPrices();
+    const listUsd = p ? actualCost(p, usage) : (m.usage.cost?.total ?? 0);
+    const pinnedUsd = pp ? actualCost(pp, usage) : listUsd;
+    spentUsd += listUsd;
+    const tier = policy.tiers.find((t) => t.model === full)?.name ?? null;
+    calls.push({ model: full, tier, usage, listUsd, pinnedUsd });
+    trace?.write("usage", { model: full, tier, thinkingLevel: m.thinkingLevel, usage, listUsd, piCostUsd: m.usage.cost?.total, durationMs: m.durationMs });
+  });
+
+  pi.on("session_compact", async (e) => {
+    ledger.clearAll(); // the history was rewritten: no cache matches it now
+    trace?.write("compaction", { reason: e.reason, note: "cache ledger cleared" });
+  });
+
+  pi.on("agent_end", async (_e, ctx) => {
+    const r = receipt();
+    trace?.write("receipt", r);
+    if (trace) writeFileSync(trace.file.replace(/\.jsonl$/, ".receipt.md"), receiptText(r));
+    if (ctx.hasUI) ctx.ui.notify(receiptText(r), "info");
+  });
+
+  function receipt() {
+    const byModel: Record<string, { calls: number; listUsd: number; cacheRead: number; cacheWrite: number; input: number; output: number }> = {};
+    for (const c of calls) {
+      const b = (byModel[c.model] ??= { calls: 0, listUsd: 0, cacheRead: 0, cacheWrite: 0, input: 0, output: 0 });
+      b.calls++;
+      b.listUsd += c.listUsd;
+      b.cacheRead += c.usage.cacheRead;
+      b.cacheWrite += c.usage.cacheWrite;
+      b.input += c.usage.input;
+      b.output += c.usage.output;
+    }
+    const listUsd = calls.reduce((a, c) => a + c.listUsd, 0);
+    const pinnedUsd = calls.reduce((a, c) => a + c.pinnedUsd, 0);
+    return {
+      policyVersion: policy.version,
+      engine: engineName,
+      off,
+      calls: calls.length,
+      switches,
+      byModel,
+      listUsd,
+      pinnedSameTokensUsd: pinnedUsd,
+      paidUsd: 0,
+      note: "List-price estimate; runs used subscription logins, so nothing was billed per token. pinnedSameTokensUsd prices the same tokens at the pinned model and ignores the cache misses that model would not have had.",
+    };
+  }
+
+  function receiptText(r: ReturnType<typeof receipt>): string {
+    const lines = [
+      `Route receipt (policy ${r.policyVersion}, engine ${r.engine}${r.off ? ", router OFF" : ""})`,
+      `${r.calls} calls, ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)} (paid $0, subscription)`,
+      ...Object.entries(r.byModel).map(([m, b]) =>
+        `  ${m}: ${b.calls} calls, $${b.listUsd.toFixed(4)}, cache read ${b.cacheRead}, cache write ${b.cacheWrite}, output ${b.output}`),
+      `Same tokens on the pinned model ${policy.pinnedModel}: $${r.pinnedSameTokensUsd.toFixed(4)}`,
+    ];
+    return lines.join("\n") + "\n";
+  }
+
+  pi.registerCommand("route", {
+    description: "Router: /route [status|off|on|engine <rules|jev>|why|receipt]",
+    handler: async (args, ctx) => {
+      const [cmd, arg] = args.trim().split(/\s+/);
+      const say = (s: string) => {
+        trace?.write("command", { args, reply: s });
+        if (ctx.hasUI) ctx.ui.notify(s, "info");
+        else console.log(s);
+      };
+      switch (cmd || "status") {
+        case "off":
+          off = true;
+          say(`Router off: every call now goes to ${policy.pinnedModel}.`);
+          break;
+        case "on":
+          off = false;
+          say("Router on.");
+          break;
+        case "engine":
+          if (!arg || !engines[arg]) return say(`Engines: ${Object.keys(engines).join(", ")}`);
+          engineName = arg;
+          say(`Engine: ${arg}. The policy is unchanged.`);
+          break;
+        case "why":
+          say(lastDecision ? `${lastDecision.rule}: ${lastDecision.why}` : "No decision yet.");
+          break;
+        case "receipt":
+          say(receiptText(receipt()));
+          break;
+        default:
+          say([
+            `Router ${off ? "OFF" : "on"}, engine ${engineName}, policy ${policy.version} (${policyPath})`,
+            `Tiers: ${policy.tiers.map((t) => `${t.name}=${t.model}`).join(", ")}`,
+            lastDecision ? `Last: ${lastDecision.to.tier}/${lastDecision.to.effort} — ${lastDecision.why}` : "No decision yet.",
+            `List-price spend so far: $${spentUsd.toFixed(4)}`,
+          ].join("\n"));
+      }
+    },
+  });
+}

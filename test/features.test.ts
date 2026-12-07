@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { extractFeatures, type PiMessage } from "../src/features.ts";
+import { policy } from "./helpers.ts";
+
+let n = 0;
+const call = (name: string, args: Record<string, unknown>): PiMessage[] => {
+  const id = `c${n++}`;
+  return [{ role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }], usage: { input: 10, output: 20, cacheRead: 1000, cacheWrite: 0 } }];
+};
+const result = (name: string, id: string, text: string, isError = false): PiMessage =>
+  ({ role: "toolResult", toolName: name, toolCallId: id, isError, content: [{ type: "text", text }] });
+
+describe("run signals", () => {
+  it("counts failing test runs in a row", () => {
+    n = 0;
+    const msgs: PiMessage[] = [{ role: "user", content: "Fix it" }];
+    for (let i = 0; i < 2; i++) {
+      msgs.push(...call("bash", { command: "pytest tests/" }));
+      msgs.push(result("bash", `c${i}`, "1 failed, 3 passed", true));
+    }
+    const f = extractFeatures(msgs, policy);
+    expect(f.signals.failingTestRuns).toBe(2);
+    expect(f.signals.failedCommandsInRow).toBe(2);
+    expect(f.firing).toContain("failing-tests");
+    expect(f.callIndex).toBe(2);
+    expect(f.prefixTokens).toBe(1010);
+  });
+  it("sees same-file edits and touched paths", () => {
+    n = 0;
+    const msgs: PiMessage[] = [{ role: "user", content: "Fix it" }];
+    for (let i = 0; i < 3; i++) {
+      msgs.push(...call("edit", { path: "src/payments/charge.py" }));
+      msgs.push(result("edit", `c${i}`, "ok"));
+    }
+    const f = extractFeatures(msgs, policy);
+    expect(f.signals.maxSameFileEdits).toBe(3);
+    expect(f.pathsTouched).toContain("src/payments/charge.py");
+    expect(f.signals.callsWithoutProgress).toBe(0);
+  });
+  it("first call has no prefix", () => {
+    const f = extractFeatures([{ role: "user", content: "hello" }], policy);
+    expect(f.callIndex).toBe(0);
+    expect(f.prefixTokens).toBe(0);
+    expect(f.taskText).toBe("hello");
+  });
+});

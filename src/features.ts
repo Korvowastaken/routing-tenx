@@ -1,0 +1,137 @@
+// Session features and run signals, read from the conversation Pi is about to send.
+// Pure functions over plain message objects; no Pi imports.
+
+import type { Features, Policy } from "./types.ts";
+
+// Minimal views of Pi's message shapes (pi-ai src/types.ts, v1.8.0).
+interface ToolCallBlock { type: "toolCall"; id: string; name: string; arguments: Record<string, unknown> }
+interface TextBlock { type: "text"; text: string }
+type Block = ToolCallBlock | TextBlock | { type: string; [k: string]: unknown };
+export interface PiMessage {
+  role: string; // "user" | "assistant" | "toolResult" | "system" | custom
+  content?: string | Block[];
+  toolName?: string;
+  toolCallId?: string;
+  isError?: boolean;
+  usage?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+}
+
+const TEST_COMMAND = /\b(pytest|py\.test|tox|nox|unittest|npm (run )?test|pnpm test|yarn test|go test|cargo test|mvn test|gradle test|jest|vitest|make test)\b/;
+const TEST_FAILED = /(\b\d+ (failed|errors?)\b|^FAILED |\bFAILURES\b|AssertionError|Traceback \(most recent call last\))/m;
+const TEST_PASSED = /\b\d+ passed\b/;
+const EDIT_TOOLS = new Set(["edit", "write"]);
+const PATH_TOOLS = new Set(["read", "edit", "write", "ls", "find", "grep"]);
+
+function textOf(content: PiMessage["content"]): string {
+  if (typeof content === "string") return content;
+  return (content ?? [])
+    .filter((b): b is TextBlock => b.type === "text")
+    .map((b) => b.text)
+    .join("\n");
+}
+
+function toolCalls(m: PiMessage): ToolCallBlock[] {
+  if (m.role !== "assistant" || typeof m.content === "string") return [];
+  return (m.content ?? []).filter((b): b is ToolCallBlock => b.type === "toolCall");
+}
+
+/** Rough token count for text we have not yet seen usage for (about 4 characters per token). */
+export function roughTokens(text: string): number {
+  return Math.ceil(text.length / 4);
+}
+
+export function extractFeatures(messages: PiMessage[], policy: Policy): Features {
+  const calls = new Map<string, ToolCallBlock>();
+  for (const m of messages) for (const c of toolCalls(m)) calls.set(c.id, c);
+
+  const paths = new Set<string>();
+  for (const c of calls.values()) {
+    if (!PATH_TOOLS.has(c.name)) continue;
+    const p = c.arguments.path ?? c.arguments.file_path;
+    if (typeof p === "string") paths.add(p.replace(/\\/g, "/"));
+  }
+  // Paths mentioned in shell commands count too (cat payments/x.py, sed -i ... auth/y.py).
+  for (const c of calls.values()) {
+    if (c.name !== "bash" || typeof c.arguments.command !== "string") continue;
+    for (const tok of c.arguments.command.split(/[\s;|&><"']+/)) if (tok.includes("/")) paths.add(tok);
+  }
+
+  // Walk tool results in order to build the run signals.
+  let failedCommandsInRow = 0;
+  const testRuns: boolean[] = []; // true = had failures
+  const edits: string[] = [];
+  let callsWithoutProgress = 0;
+  let assistantCalls = 0;
+  for (const m of messages) {
+    if (m.role === "assistant") {
+      assistantCalls++;
+      callsWithoutProgress++;
+      continue;
+    }
+    if (m.role !== "toolResult") continue;
+    const call = m.toolCallId ? calls.get(m.toolCallId) : undefined;
+    const out = textOf(m.content);
+    if (m.toolName === "bash") {
+      const cmd = typeof call?.arguments.command === "string" ? call.arguments.command : "";
+      failedCommandsInRow = m.isError ? failedCommandsInRow + 1 : 0;
+      if (TEST_COMMAND.test(cmd)) {
+        const failed = TEST_FAILED.test(out) || (m.isError === true && !TEST_PASSED.test(out));
+        testRuns.push(failed);
+        if (!failed) callsWithoutProgress = 0; // a clean test run is progress
+      }
+    }
+    if (m.toolName && EDIT_TOOLS.has(m.toolName) && !m.isError) {
+      const p = call?.arguments.path;
+      if (typeof p === "string") edits.push(p);
+      callsWithoutProgress = 0; // an edit that applied is progress
+    }
+  }
+
+  const recentEdits = edits.slice(-6);
+  const counts = new Map<string, number>();
+  for (const p of recentEdits) counts.set(p, (counts.get(p) ?? 0) + 1);
+  const maxSameFileEdits = Math.max(0, ...counts.values());
+
+  let failingTestRuns = 0;
+  for (let i = testRuns.length - 1; i >= 0 && testRuns[i]; i--) failingTestRuns++;
+
+  const signals = { failedCommandsInRow, failingTestRuns, maxSameFileEdits, callsWithoutProgress };
+  const t = policy.signals;
+  const firing: string[] = [];
+  if (failedCommandsInRow >= t.failedCommandsInRow) firing.push("failed-commands");
+  if (failingTestRuns >= t.failingTestRuns) firing.push("failing-tests");
+  if (maxSameFileEdits >= t.sameFileEdits) firing.push("same-file-edits");
+  if (callsWithoutProgress >= t.callsWithoutProgress) firing.push("no-progress");
+
+  // Prefix size: the last assistant message's reported prompt tokens plus its output.
+  // Everything after it (tool results, new user text) is new since that request.
+  let prefixTokens = 0;
+  let lastAssistant = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const u = messages[i].usage;
+    if (messages[i].role === "assistant" && u) {
+      prefixTokens = u.input + u.cacheRead + u.cacheWrite;
+      lastAssistant = i;
+      break;
+    }
+  }
+  let newTokensEstimate = 0;
+  for (let i = Math.max(lastAssistant, 0); i < messages.length; i++) {
+    const m = messages[i];
+    newTokensEstimate += i === lastAssistant ? (m.usage?.output ?? 0) : roughTokens(textOf(m.content));
+  }
+  if (lastAssistant === -1) {
+    prefixTokens = 0; // first call: nothing cached, everything is new
+  }
+
+  const firstUser = messages.find((m) => m.role === "user");
+  return {
+    callIndex: assistantCalls,
+    prefixTokens,
+    newTokensEstimate,
+    pathsTouched: [...paths].sort(),
+    signals,
+    firing,
+    taskText: firstUser ? textOf(firstUser.content) : "",
+  };
+}
