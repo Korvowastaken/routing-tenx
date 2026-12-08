@@ -50,3 +50,7 @@ Written on 8 December 2026, before any SWE-rebench or Harbor run. At the time of
 - The mechanism is real in my plugin: on the first call, `decide()` takes trusted engine advice directly (`start-engine`), with no quiet-call or payback guard. Jev reads the first 2,000 characters of the issue, and the floors only apply once a protected path has been touched, which cannot have happened on call 0.
 - But SWE-rebench issues are real GitHub issues, not attacks. The scenario needs ordinary wording ("small fix", "one-line change") to push Jev to the cheap tier at 0.8 or more, and then the cheap model to fail a task the strong one passes. Each of those is unlikely, and they must all happen together.
 - I will not plant injected text in held-out or tuning tasks, so a deliberate injection test does not count.
+
+## Observed after the first commit of this file
+
+The probabilities above were committed in `bdb44fd`, before any observation. Later the same day I ran a small cache probe on the Codex login (`research/observed/`, 16 calls, not SWE-rebench). It showed that an effort change keeps the cache, that a model switch starts cold, that a quick round trip back to `gpt-6.2-sol` still reads its old cache, and that the Codex login reports no cache-write tokens. These results agree with the reasons given for S1 and S2 and add one more source of drift to S3. I have left every probability unchanged.

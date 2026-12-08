@@ -1,0 +1,12 @@
+{"event":"call","n":1,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"medium","providerThinkingLevel":"medium","input":1196,"cacheRead":0,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.0026320000000000002,"timestamp":1796722629936,"durationMs":3920,"stopReason":"toolUse"}
+{"event":"call","n":2,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"medium","providerThinkingLevel":"medium","input":1234,"cacheRead":0,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.002708,"timestamp":1796722633875,"durationMs":2498,"stopReason":"toolUse"}
+{"event":"setThinkingLevel","to":"high","afterCall":2}
+{"event":"call","n":3,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"high","providerThinkingLevel":"high","input":248,"cacheRead":1024,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.0008384,"timestamp":1796722636415,"durationMs":2656,"stopReason":"toolUse"}
+{"event":"call","n":4,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"high","providerThinkingLevel":"high","input":286,"cacheRead":1024,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.0009144,"timestamp":1796722639084,"durationMs":1835,"stopReason":"toolUse"}
+{"event":"setModel","to":"openai-codex/gpt-6.1-terra","ok":true,"afterCall":4}
+{"event":"call","n":5,"model":"openai-codex/gpt-6.1-terra","thinkingLevel":"high","providerThinkingLevel":"high","input":1298,"cacheRead":0,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.001418,"timestamp":1796722640933,"durationMs":1662,"stopReason":"toolUse"}
+{"event":"setModel","to":"openai-codex/gpt-6.2-sol","ok":true,"afterCall":5}
+{"event":"setThinkingLevel","to":"high","afterCall":5}
+{"event":"call","n":6,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"high","providerThinkingLevel":"high","input":362,"cacheRead":1024,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.0010664,"timestamp":1796722642618,"durationMs":1850,"stopReason":"toolUse"}
+{"event":"call","n":7,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"high","providerThinkingLevel":"high","input":144,"cacheRead":1280,"cacheWrite":0,"output":24,"reasoning":0,"piCostUsd":0.0006560000000000001,"timestamp":1796722644476,"durationMs":1744,"stopReason":"toolUse"}
+{"event":"call","n":8,"model":"openai-codex/gpt-6.2-sol","thinkingLevel":"high","providerThinkingLevel":"high","input":1462,"cacheRead":0,"cacheWrite":0,"output":5,"reasoning":0,"piCostUsd":0.002974,"timestamp":1796722646248,"durationMs":2995,"stopReason":"stop"}
