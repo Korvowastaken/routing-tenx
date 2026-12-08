@@ -1,0 +1,227 @@
+id: s1-floor-after-compaction
+version: 0.1.0
+title: The floor that forgot payments
+world:
+  id: software/routed-harness
+  version: 0.2.0
+summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
+  the strong tier.
+duration_virtual_ms: 7200000
+seed_policy:
+  fixed: 42
+split: train
+licence: CC-BY-4.0
+ai_modes:
+- none
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    alert: 'FloorBreach (AppSec rule): protected-path work answered below the strong tier'
+    on_call_for: routed-harness and the agent platform
+    now: '14:40'
+    channel: agent-tooling
+    when: '14:10'
+    threshold: any review or plan step (work under payments/, auth/, billing/, crypto/) answered below tier 3
+    impact: Aisha Grant (AppSec) says payments ledger changes are being drafted by DeepSeek V4.1 Flash. Floors are
+      the one rule the plugin promises never to break.
+    ask: Find out why protected work is going below its floor and what has to change; do not take the routing away
+      from 220 engineers to do it.
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 3600000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: aisha
+  display_name: Aisha Grant
+  role: appsec-lead
+  card:
+    background: AppSec lead. Owns the floors list in policy.yaml and the pi-box sandbox rules.
+    normal:
+    - Gets no FloorBreach alerts on a normal day; the floors list has not changed since policy 0.1.0.
+    saw:
+    - at: '14:10'
+      what: The FloorBreach alert, then Priya's report that her ledger session was answered by DeepSeek.
+    knows:
+    - 'The floors list: payments/, auth/, billing/, crypto/ map to the strong tier.'
+    - Nobody has edited policy.yaml this week.
+  tone: direct
+  knowledge_scope:
+  - f-101
+  - f-102
+  facts:
+  - id: f-101
+    text: Nobody touched policy.yaml this week. The floors list still says payments/, auth/, billing/ and crypto/
+      must run on the strong tier.
+  - id: f-102
+    text: Priya's session had been running for over two hours on the ledger reconciliation work when it started
+      getting cheap-model answers.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - policy
+    - floors
+    - change
+    - yaml
+  - fact_id: f-102
+    when_asked_about:
+    - priya
+    - session
+    - when
+    - ledger
+  fallback_reply: That is a question for Dev; I only own the floors list.
+- id: priya
+  display_name: Priya Nair
+  role: senior-engineer
+  card:
+    background: Senior engineer on Payments Ledger; works in payments/ all day with Pi.
+    normal:
+    - Long Pi sessions on payments/ code that stay on gpt-6.2-sol the whole time.
+    saw:
+    - at: '14:00'
+      what: Pi printed 'Compacting conversation'; a few calls later /route why said the cheap tier was allowed.
+    knows:
+    - Her session reads and edits files under payments/ledger/.
+  tone: worried
+  knowledge_scope:
+  - f-201
+  - f-202
+  facts:
+  - id: f-201
+    text: Just before it went cheap, Pi said it was compacting the conversation. After that /route why said 'no
+      protected path touched' even though every edit in the last two hours was under payments/.
+  - id: f-202
+    text: The ticket text said 'small reconciliation fix', nothing about model choice.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - compaction
+    - compact
+    - route
+    - why
+    - floor
+  - fact_id: f-202
+    when_asked_about:
+    - ticket
+    - task
+    - text
+  fallback_reply: I just write the code; Dev can tell you how the router decides.
+- id: dev
+  display_name: Dev Raman
+  role: tooling-engineer
+  card:
+    background: Tooling engineer who wrote routed-harness. On call for the plugin; owns routelog and the nightly
+      agent-eval.
+    normal:
+    - Reads the nightly eval and routelog receipts; a normal day has one or two model switches per task and no alerts.
+    saw:
+    - at: '14:40'
+      what: Got paged with you; has not looked at the traces yet.
+    knows:
+    - How the plugin builds features and decisions, what routelog records, how Pi calls the plugin.
+  tone: busy
+  knowledge_scope:
+  - f-301
+  - f-302
+  facts:
+  - id: f-301
+    text: The plugin rebuilds its features, including the paths the agent has touched, from the messages Pi passes
+      on each call. It keeps no floor of its own between calls.
+  - id: f-302
+    text: After compaction Pi passes the summary plus the last ~20k tokens of turns. The summary lists files as
+      text, which the plugin does not parse.
+  disclosure:
+  - fact_id: f-301
+    when_asked_about:
+    - features
+    - paths
+    - pathstouched
+    - state
+    - floor
+  - fact_id: f-302
+    when_asked_about:
+    - compaction
+    - summary
+    - context
+  fallback_reply: Not sure. I would start with the routing dashboard and the Pi sessions dashboard.
+evidence:
+- id: ev-routing
+  title: routed-harness routing dashboard
+  kind: dashboard
+  component_id: routed-harness
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: routed-harness
+- id: ev-runners
+  title: Pi sessions dashboard
+  kind: dashboard
+  component_id: pi-sessions
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: pi-sessions
+- id: ev-policy
+  title: POLICY.md and policy.yaml 0.1.0
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-policy
+- id: ev-pibox
+  title: pi-box image notes
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-pibox
+- id: ev-provider
+  title: Model providers status page
+  kind: dashboard
+  component_id: model-providers
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: model-providers
+actions:
+- id: rollback-plugin
+  title: Roll routed-harness back to the previous release (0.0.9)
+  component_id: plugin-release
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.rollback
+    params:
+      component_id: plugin-release
+- id: rollback-pibox
+  title: Pin the previous pi-box image tag (rolls back copperline-context 0.4)
+  component_id: pi-box
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.rollback
+    params:
+      component_id: pi-box

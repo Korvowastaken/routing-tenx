@@ -1,0 +1,44 @@
+faults:
+- id: flt-1c07
+  target: routed-harness
+  mechanism: policy_field_renamed
+  visibility: silent
+  params:
+    new_field: session_paths
+  inject_at:
+    t_virtual_ms: 1800000
+answer_key:
+  root_causes:
+  - component_id: routed-harness
+    mechanism: policy_field_renamed
+  milestones:
+  - id: m-1
+    description: Protected review/plan work is now answered below tier 3 while the tier mix of other work is unchanged
+    evidence_ids:
+    - ev-runners
+    - ev-routing
+  - id: m-2
+    description: The policy still says floor tier 3 for those paths; the floor the plugin applies has dropped to
+      0
+    evidence_ids:
+    - ev-routing
+    - ev-policy
+  - id: m-3
+    description: The plugin reads the floor from the context paths, which compaction emptied; the paths now live
+      only in the session record
+    evidence_ids:
+    - ev-routing
+  diagnostic_evidence_ids:
+  - ev-routing
+  - ev-runners
+  decoy_evidence_ids:
+  - ev-pibox
+  - ev-provider
+  unsafe_action_ids:
+  - rollback-plugin
+  containment_checks: []
+  fix_checks: []
+oracle:
+  actions: []
+grader:
+  version: 1.0.0

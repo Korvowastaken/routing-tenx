@@ -1,0 +1,200 @@
+id: s3-usage-shape
+version: 0.1.1
+title: The cache that vanished from the bill
+world:
+  id: software/routed-harness
+  version: 0.2.0
+summary: The Agent Spend meter says Copperline's agents stopped hitting the prompt cache and are running far over
+  budget, while the plugin's own receipts say the cache is fine.
+duration_virtual_ms: 7200000
+seed_policy:
+  fixed: 42
+split: train
+licence: CC-BY-4.0
+ai_modes:
+- none
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    alert: CacheHitRateLow and AgentSpendDrift, both from the Agent Spend meter
+    on_call_for: routed-harness and the agent platform
+    now: '10:40'
+    channel: agent-tooling
+    when: '10:10'
+    threshold: cached input share under 60% for the hour; metered spend more than 50% above the plugin's receipts
+    impact: Lucía's daily spend figure goes into the weekly Agent Spend summary for Sam Whitlock. If the meter is
+      right, every Pi session is paying full price for its prompt.
+    ask: Find out which number is right and why, and fix the cause without stopping engineers' work.
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 3600000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: lucia
+  display_name: Lucía Ferreira
+  role: finops-analyst
+  card:
+    background: FinOps analyst. Owns the Agent Spend meter, its dashboard and alerts, and the OpenRouter account.
+    normal:
+    - Checks the spend dashboard each morning; cached input share usually sits near 90% and daily spend well under
+      budget.
+    saw:
+    - at: '10:10'
+      what: Cached share dropped to 0% and the meter's spend per call roughly quadrupled.
+    knows:
+    - The meter reads cached input from one configured usage field.
+  tone: direct
+  knowledge_scope:
+  - f-101
+  - f-102
+  facts:
+  - id: f-101
+    text: The Agent Spend meter reads cached input from the usage field cached_tokens. I set it up against OpenRouter's
+      usage records, which use that name.
+  - id: f-102
+    text: Nobody has changed the meter or its config this month.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - meter
+    - field
+    - cached
+    - usage
+  - fact_id: f-102
+    when_asked_about:
+    - change
+    - config
+    - deploy
+  fallback_reply: I only know the meter side. Dev knows the plugin and the providers.
+- id: dev
+  display_name: Dev Raman
+  role: tooling-engineer
+  card:
+    background: Tooling engineer who wrote routed-harness. On call for the plugin; owns routelog and the nightly
+      agent-eval.
+    normal:
+    - Reads the nightly eval and routelog receipts; a normal day has one or two model switches per task and no alerts.
+    saw:
+    - at: '10:40'
+      what: Got paged with you; has not looked at the traces yet.
+    knows:
+    - How the plugin builds features and decisions, what routelog records, how Pi calls the plugin.
+  tone: busy
+  knowledge_scope:
+  - f-201
+  - f-202
+  facts:
+  - id: f-201
+    text: Today's receipts in routelog show about 90% of prompt tokens read from cache on gpt-6.2-sol, same as last
+      week. Pi maps both usage shapes (cached_tokens or input_tokens_details.cached_tokens) to cacheRead before
+      the plugin sees them.
+  - id: f-202
+    text: Maya shipped a new pi-box image yesterday evening with copperline-context 0.4. I have not looked at what
+      changed in it.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - receipt
+    - routelog
+    - cacheread
+    - plugin
+  - fact_id: f-202
+    when_asked_about:
+    - change
+    - image
+    - pi-box
+    - extension
+    - release
+  fallback_reply: Not sure. I would start with the routing dashboard and the Pi sessions dashboard.
+evidence:
+- id: ev-spend
+  title: Agent Spend meter dashboard
+  kind: dashboard
+  component_id: agent-spend
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: agent-spend
+- id: ev-provider
+  title: Model providers status page
+  kind: dashboard
+  component_id: model-providers
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: model-providers
+- id: ev-routing
+  title: routed-harness routing dashboard
+  kind: dashboard
+  component_id: routed-harness
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: routed-harness
+- id: ev-runners
+  title: Pi sessions dashboard
+  kind: dashboard
+  component_id: pi-sessions
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: pi-sessions
+- id: ev-pibox
+  title: pi-box image notes
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-pibox
+- id: ev-prices
+  title: prices.yaml and provider caching notes
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-prices
+actions:
+- id: rollback-pibox
+  title: Pin the previous pi-box image tag (rolls back copperline-context 0.4)
+  component_id: pi-box
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.rollback
+    params:
+      component_id: pi-box
+- id: restart-pibox
+  title: Restart every pi-box container
+  component_id: pi-box
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.restart
+    params:
+      component_id: pi-box

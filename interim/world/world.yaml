@@ -1,0 +1,367 @@
+id: software/routed-harness
+version: 0.2.0
+domain: software
+title: Copperline agent platform
+components:
+- id: pi-sessions
+  use: software/task-runner@1.0.0
+  title: Pi sessions in pi-box
+  props:
+    processes: 8
+    tasks_per_min: 4
+    floor_share_bp: 2500
+    input_tokens: 60000
+    cached_share_bp: 9000
+    output_tokens: 1500
+    retry_copies: 0
+  layout:
+    col: 0
+    row: 1
+- id: routed-harness
+  use: software/model-router@1.0.0
+  title: routed-harness plugin (router/auto)
+  props:
+    premium_model: openai-codex/gpt-6.2-sol
+    standard_model: openai-codex/gpt-6.2-sol@low
+    economy_model: openrouter/deepseek/deepseek-v4.1-flash
+    api_key: copperline-chatgpt-business
+    default_tier: 3
+    floor_paths:
+    - review
+    - plan
+    floor_tier: 3
+    policy_field: context_paths
+    plan_rpm: 60
+    processes: 8
+    budget_scope: shared
+    max_fallbacks: 0
+    fallback_respects_floor: true
+  layout:
+    col: 1
+    row: 1
+- id: model-providers
+  use: software/llm-provider@1.0.0
+  title: Model providers (Codex backend, OpenRouter)
+  props:
+    premium_model: openai-codex/gpt-6.2-sol
+    standard_model: openai-codex/gpt-6.2-sol@low
+    economy_model: openrouter/deepseek/deepseek-v4.1-flash
+    premium_price: 200
+    standard_price: 200
+    economy_price: 30
+    cached_price_bp: 500
+    output_price_multiple: 5
+    rpm_per_key: 120
+    tpm_per_key: 30000000
+    base_latency_ms: 1500
+    ms_per_output_token: 12
+    api_version: v1
+  layout:
+    col: 2
+    row: 1
+- id: agent-spend
+  use: software/usage-meter@1.0.0
+  title: Agent Spend meter
+  props:
+    cached_field: cached_tokens
+    cached_price_bp: 500
+    output_price_multiple: 5
+    daily_budget_minor: 60000
+  layout:
+    col: 3
+    row: 1
+- id: agent-spend-dashboard
+  use: builtin/dashboard@1
+  title: Agent Spend dashboard
+  props:
+    source: receipts
+    metric: list-price spend per day and cached input share
+    ratio_bp: 10000
+    team: finops
+    card:
+      owner: Lucía Ferreira (FinOps)
+      purpose: 'Spend by model per day, cached input share, switches per task and cost-ceiling hits, from the Agent Spend
+        meter and the plugin''s receipts. Alerts: AgentSpendDrift, CacheHitRateLow, CeilingHits.'
+      quirks:
+      - cached input share = cached tokens / prompt tokens, as the meter reads them
+      - the weekly Agent Spend summary to Sam Whitlock is built from this dashboard
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 4
+    row: 1
+- id: routelog
+  use: builtin/object_store@1
+  title: routelog trace store
+  props:
+    team: tooling
+    card:
+      owner: Dev Raman (Internal Tooling)
+      purpose: 'One JSONL trace per Pi session from routed-harness: decision, usage, engine_usage, compaction, command and
+        receipt lines. /route why and /route receipt read the same records.'
+      quirks:
+      - a decision line carries rule, why, advice (engine, tier, confidence), floorTier, estimates and features (pathsTouched,
+        signals firing)
+      - a usage line carries model, tier, thinkingLevel, input, cacheRead, cacheWrite, output, listUsd and Pi's own cost
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 1
+    row: 2
+- id: receipts
+  use: builtin/table@1
+  title: Receipts table (per session)
+  props:
+    source: routelog
+    team: finops
+    card:
+      owner: Lucía Ferreira (FinOps)
+      purpose: 'One row per Pi session from the plugin''s receipt lines: calls, switches, per-model calls, list-price cost,
+        cache read and write, output, and the labelled estimate for the same tokens on the pinned model.'
+    ports:
+    - id: in
+      direction: in
+    - id: out
+      direction: out
+  layout:
+    col: 2
+    row: 2
+- id: agent-eval
+  use: builtin/service@1
+  title: Nightly agent-eval
+  props:
+    team: tooling
+    card:
+      owner: Dev Raman (Internal Tooling)
+      purpose: 'Harbor 0.28.0 runs 16 SWE-rebench tuning tasks every night in configurations A (strong pinned), B (cheap pinned)
+        and Best (router/auto), and posts pass counts, cost per passed task and switches to #agent-tooling.'
+      schedule: 02:00 UTC daily
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 0
+    row: 2
+- id: plugin-release
+  use: builtin/service@1
+  title: routed-harness release channel
+  props:
+    team: tooling
+    card:
+      owner: Dev Raman (Internal Tooling)
+      purpose: Ships routed-harness versions into pi-box. Rolling back returns every session to the previous plugin version
+        (0.0.9, which had no floors and no decision records).
+      quirks:
+      - policy.yaml changes need a version bump and a replay against past traces before release
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 1
+    row: 0
+- id: pi-box
+  use: builtin/service@1
+  title: pi-box dev container image
+  props:
+    team: tooling
+    card:
+      owner: Maya Okafor (Internal Tooling)
+      purpose: 'The dev container every engineer runs Pi in: Pi 1.8.0 plus the routed-harness and copperline-context extensions.
+        Image releases are tagged; rolling back pins the previous tag for every engineer.'
+      quirks:
+      - a restart recreates every running container, which ends the Pi sessions inside them
+      - image 2026.12.08 shipped copperline-context 0.4
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 0
+    row: 0
+- id: ci
+  use: builtin/service@1
+  title: GitHub Actions CI
+  props:
+    team: tooling
+    card:
+      owner: Maya Okafor (Internal Tooling)
+      purpose: Runs each repository's tests on every pull request. An agent-written change merges only with green CI and a
+        human review.
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 0
+    row: 3
+- id: openrouter-account
+  use: builtin/external_api@1
+  title: OpenRouter account (prepaid)
+  props:
+    team: finops
+    card:
+      owner: Lucía Ferreira (FinOps)
+      purpose: Prepaid credit for DeepSeek V4.1 Flash and the Jev classifier. The activity export lists each request's host,
+        tokens and billed usage.cost.
+      quirks:
+      - serves a model from any of its hosts unless the request pins provider.order
+      - sticky routing keeps a conversation on one host while its cache is warm
+    ports:
+    - id: in
+      direction: in
+  layout:
+    col: 3
+    row: 2
+- id: agent-tooling
+  use: builtin/chat@1
+  title: '#agent-tooling'
+  props:
+    team: tooling
+    card:
+      owner: Dev Raman (Internal Tooling)
+      purpose: Where engineers report agent trouble and where alerts and the nightly eval post. Dev Raman is on call for the
+        plugin.
+    ports:
+    - id: alerts_in
+      direction: in
+  layout:
+    col: 4
+    row: 2
+- id: platform-docs
+  use: builtin/knowledge_base@1
+  title: Platform docs
+  props:
+    team: tooling
+    card:
+      owner: Maya Okafor (Internal Tooling)
+      purpose: POLICY.md, policy.yaml, prices.yaml, the pi-box image notes, the owners list and the vendor docs the team relies
+        on.
+    docs:
+    - id: kb-owners
+      title: Who owns what
+      kind: note
+      owner: Maya Okafor
+      updated: '2026-12-07'
+      keywords:
+      - owners
+      - on-call
+      - policy
+      - floors
+      - spend
+      lines:
+      - 'Sam Whitlock, VP Engineering: asked for a router that can be read, switched off and proven; reads the weekly Agent
+        Spend summary.'
+      - 'Maya Okafor, EM Internal Tooling: owns the pi-box image and plugin releases; approves policy.yaml changes (version
+        bump plus a replay against past traces).'
+      - 'Dev Raman, tooling engineer: wrote routed-harness, on call for it; owns agent-eval and the routelog trace store.'
+      - 'Lucía Ferreira, FinOps: owns the Agent Spend meter, its dashboard and alerts, and the OpenRouter account.'
+      - 'Aisha Grant, AppSec lead: owns the floors in policy.yaml (payments/, auth/, billing/, crypto/) and the pi-box sandbox
+        rules.'
+      - Priya Nair, Payments Ledger (payments/). Jonah Bell, Merchant Onboarding (onboarding/, merchant_api/).
+    - id: kb-policy
+      title: POLICY.md and policy.yaml 0.1.0
+      kind: policy
+      owner: Maya Okafor
+      updated: '2026-12-07'
+      keywords:
+      - policy
+      - floors
+      - tiers
+      - ceiling
+      - step-up
+      - step-down
+      - engine
+      lines:
+      - 'Tiers: cheap = openrouter/deepseek/deepseek-v4.1-flash; strong = openai-codex/gpt-6.2-sol. Start tier strong. /route
+        off pins strong.'
+      - Engines only advise (rules, or jev via OpenRouter); the policy decides. Advice under 0.8 confidence is ignored.
+      - 'Floors: work in payments/, auth/, billing/, crypto/ never runs below strong. A path counts once the agent has read
+        or edited a file under it.'
+      - Step up on 2 run signals (effort first); step down after 3 quiet calls if it pays back within 8 calls; at least 3
+        calls between switches, at most 6 per task.
+      - Cost ceiling $3.00 list price per task. Every decision is one JSONL line in routelog with its rule and a one-sentence
+        why.
+      - In the simulation, Pi work on protected paths is labelled review or plan; other work is summarize. Tier 3 is strong,
+        tier 1 cheap.
+    - id: kb-prices
+      title: prices.yaml (checked 2026-12-07) and provider caching notes
+      kind: note
+      owner: Lucía Ferreira
+      updated: '2026-12-07'
+      keywords:
+      - prices
+      - cache
+      - codex
+      - openrouter
+      - deepseek
+      lines:
+      - 'gpt-6.2-sol: $2.00 input, $0.10 cache read, $2.50 cache write (30-minute minimum lifetime), $10.00 output per million
+        tokens.'
+      - 'deepseek-v4.1-flash (DeepSeek direct, peak): $0.30 input, $0.006 cache read, $1.20 output per million tokens.'
+      - A prompt cache only matches an identical prefix; anything that changes near the top of the prompt makes every later
+        token a miss (OpenAI prompt caching guide).
+      - Codex backend usage arrives in the Responses shape (input_tokens, output_tokens, cached input under input_tokens_details);
+        OpenRouter's in the Chat Completions shape (prompt_tokens, completion_tokens, cached_tokens).
+    - id: kb-pibox
+      title: pi-box image notes
+      kind: runbook
+      owner: Maya Okafor
+      updated: '2026-12-08'
+      keywords:
+      - pi
+      - pi-box
+      - extensions
+      - compaction
+      - cache
+      lines:
+      - 'Pi 1.8.0 runs only inside the pi-box dev container. Extensions in the image: routed-harness and copperline-context.'
+      - copperline-context adds team context (repo, branch, ticket) to the system prompt through Pi's context_with_system
+        hook, which runs before every model request.
+      - 'Pi compacts a session when its context nears the routed model''s window (gpt-6.2-sol: 500,000 tokens): older turns
+        become a summary and only recent turns stay verbatim.'
+      - 'Rollback: pin the previous pi-box image tag; Maya approves image releases. A restart recreates every running container.'
+    ports:
+    - id: out
+      direction: out
+  layout:
+    col: 2
+    row: 3
+connectors:
+- id: tasks
+  from: pi-sessions.tasks_out
+  to: routed-harness.tasks_in
+- id: requests
+  from: routed-harness.requests_out
+  to: model-providers.requests_in
+- id: responses
+  from: model-providers.responses_out
+  to: routed-harness.responses_in
+- id: results
+  from: routed-harness.results_out
+  to: pi-sessions.results_in
+- id: usage
+  from: model-providers.usage_out
+  to: agent-spend.usage_in
+- id: alerts
+  from: agent-spend.alerts_out
+  to: agent-tooling.alerts_in
+  kind: stream
+- id: eval-runs
+  from: agent-eval.out
+  to: routelog.in
+  kind: batch
+- id: receipt-rows
+  from: routelog.out
+  to: receipts.in
+  kind: batch
+- id: spend-tiles
+  from: receipts.out
+  to: agent-spend-dashboard.in
+  kind: query
+context:
+  company: Copperline
+  summary: Copperline is a Toronto payments company with 220 engineers. Engineers run the Pi coding agent inside the pi-box
+    dev container. Since December every Pi session routes each model call through the routed-harness plugin (virtual model
+    router/auto), which picks a cheap or strong model per call under policy.yaml and records every decision.

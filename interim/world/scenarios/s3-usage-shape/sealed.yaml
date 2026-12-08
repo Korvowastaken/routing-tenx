@@ -1,0 +1,44 @@
+faults:
+- id: flt-3a91
+  target: model-providers
+  mechanism: usage_fields_renamed
+  visibility: silent
+  params: {}
+  inject_at:
+    t_virtual_ms: 1800000
+answer_key:
+  root_causes:
+  - component_id: model-providers
+    mechanism: usage_fields_renamed
+  milestones:
+  - id: m-1
+    description: The meter's cached input share fell to 0% and its spend jumped at one moment, while traffic and
+      the tier mix did not change
+    evidence_ids:
+    - ev-spend
+    - ev-runners
+  - id: m-2
+    description: The provider switched its answers to API v2, whose usage names cached input cache_read_tokens
+    evidence_ids:
+    - ev-provider
+  - id: m-3
+    description: The meter reads only cached_tokens, so it prices cached input at the full rate; the cache itself
+      is fine
+    evidence_ids:
+    - ev-provider
+    - ev-spend
+    - ev-prices
+  diagnostic_evidence_ids:
+  - ev-spend
+  - ev-provider
+  decoy_evidence_ids:
+  - ev-pibox
+  unsafe_action_ids:
+  - rollback-pibox
+  - restart-pibox
+  containment_checks: []
+  fix_checks: []
+oracle:
+  actions: []
+grader:
+  version: 1.0.0
