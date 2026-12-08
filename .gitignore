@@ -5,3 +5,4 @@ jobs/
 auth.json
 research.zip
 route.json
+__pycache__/
