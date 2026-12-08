@@ -35,7 +35,7 @@ SHIP = ["src", "package.json", "policy.yaml", "prices.yaml"]
 
 class PiRoutedOptions(PiOptions):
     route_enabled: bool = True
-    route_engine: str = "rules"
+    route_engine: str = "jev"
     route_off: bool = False
     auth_file: str | None = None
     pi_settings: dict[str, Any] = Field(default_factory=lambda: {"cacheWarming": "off"})

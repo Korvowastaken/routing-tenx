@@ -1,8 +1,9 @@
 // Engine 2: hosted decision model (Jev by TypeSafe AI), called through Pi's
 // ctx.modelRegistry.classify(). The answer is advice only; the policy applies floors after.
 //
-// Which classifier: JEV_PROVIDER / JEV_MODEL env vars, default typesafe/jev-latest.
-// Through OpenRouter use JEV_PROVIDER=openrouter JEV_MODEL=typesafe/jev-1.14.
+// Which classifier: JEV_PROVIDER / JEV_MODEL env vars or route.json, default
+// openrouter / typesafe/jev-1.14 (one OpenRouter key covers it). With a TypeSafe key
+// use JEV_PROVIDER=typesafe JEV_MODEL=jev-latest.
 //
 // Injection hardening: Jev sees the features and only the first 2,000 characters of
 // the task text, and policy.minEngineConfidence (0.8) drops low-confidence answers,
@@ -18,7 +19,13 @@ export interface ClassifierHost {
   };
 }
 
-export function makeJevEngine(getHost: () => ClassifierHost | undefined, onUsage?: (u: any) => void): Engine {
+export interface JevConfig { provider?: string; model?: string }
+
+export function makeJevEngine(
+  getHost: () => ClassifierHost | undefined,
+  onUsage?: (provider: string, model: string, u: any) => void,
+  cfg: JevConfig = {},
+): Engine {
   return {
     name: "jev",
     async suggest(f: Features, policy: Policy): Promise<Advice> {
@@ -26,10 +33,10 @@ export function makeJevEngine(getHost: () => ClassifierHost | undefined, onUsage
         rationale: "Jev unavailable; no advice." };
       const host = getHost();
       if (!host) return fallback;
-      const provider = process.env.JEV_PROVIDER ?? "typesafe";
-      const id = process.env.JEV_MODEL ?? "jev-latest";
+      const provider = process.env.JEV_PROVIDER ?? cfg.provider ?? "openrouter";
+      const id = process.env.JEV_MODEL ?? cfg.model ?? "typesafe/jev-1.14";
       const jev = host.modelRegistry.findOfType("classifier", provider, id);
-      if (!jev) return fallback;
+      if (!jev) return { ...fallback, rationale: `Jev model ${provider}/${id} not found; no advice.` };
 
       const criteria: Record<string, string> = {};
       for (const t of policy.tiers) criteria[t.name] = `Use the ${t.name} model (${t.model}).`;
@@ -49,7 +56,7 @@ export function makeJevEngine(getHost: () => ClassifierHost | undefined, onUsage
           },
         },
       });
-      if (result?.usage) onUsage?.(result.usage);
+      if (result?.usage) onUsage?.(provider, id, result.usage);
       const answer = result?.stopReason === "stop" ? result.answers?.tier : undefined;
       if (answer?.type !== "choice") return fallback;
       const probs: Record<string, number> = answer.probabilities ?? {};

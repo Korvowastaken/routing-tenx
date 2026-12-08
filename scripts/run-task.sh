@@ -3,7 +3,7 @@
 # Usage (WSL2, repo root): scripts/run-task.sh <task-id> [engine]
 # Needs: harbor 0.28.0, Docker, and AUTH_FILE pointing at a Pi auth.json with your logins.
 set -euo pipefail
-TASK="$1"; ENGINE="${2:-rules}"
+TASK="$1"; ENGINE="${2:-jev}"
 AUTH_FILE="${AUTH_FILE:-$HOME/.pi-harbor/auth.json}"
 DATASET="swe-rebench/swe-rebench-leaderboard@2"
 PINNED_STRONG="${PINNED_STRONG:-openai-codex/gpt-6.2-sol}"   # config A (check with: pi --list-models)

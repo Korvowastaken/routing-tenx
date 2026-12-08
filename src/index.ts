@@ -41,14 +41,25 @@ export default function (pi: ExtensionAPI) {
   const policyPath = process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml");
   const policy = loadPolicy(policyPath);
   const prices = loadPrices(process.env.ROUTE_PRICES ?? join(ROOT, "prices.yaml"));
-  const fileCfg: { engine?: string; off?: boolean; traceDir?: string } =
+  const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string } =
     existsSync(join(ROOT, "route.json")) ? JSON.parse(readFileSync(join(ROOT, "route.json"), "utf8")) : {};
   const traceDir = process.env.ROUTE_TRACE_DIR ?? fileCfg.traceDir ?? join(process.cwd(), "traces");
 
   let hostCtx: ExtensionContext | undefined;
   const engines: Record<string, Engine> = {
     rules: rulesEngine,
-    jev: makeJevEngine(() => hostCtx, (u) => trace?.write("engine_usage", { engine: "jev", usage: u })),
+    jev: makeJevEngine(
+      () => hostCtx,
+      (provider, model, usage) => {
+        trace?.write("engine_usage", { engine: "jev", provider, model, usage });
+        // Count the router's own calls in Pi's session cost (Harbor's cost_usd leaves them out,
+        // so summarize.py adds them back from the trace).
+        try {
+          pi.appendUsage({ kind: "router", provider, model, usage, note: "jev routing decision" } as any);
+        } catch {}
+      },
+      { provider: fileCfg.jevProvider, model: fileCfg.jevModel },
+    ),
   };
   let engineName = process.env.ROUTE_ENGINE ?? fileCfg.engine ?? "rules";
   let off = process.env.ROUTE_OFF !== undefined ? process.env.ROUTE_OFF === "1" : fileCfg.off === true;
