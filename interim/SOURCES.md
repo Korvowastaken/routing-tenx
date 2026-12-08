@@ -1,63 +1,71 @@
 # Sources
 
-Each mechanism the world and its scenarios rest on, with where it is documented or where I observed it. Aliases in **bold** are the assignment brief's own; the rest are defined in the table at the end. "Observed" means I saw it myself in a container run (`research/observed/`). "Source" means I read it in code at the stated version. Anything not checked either way is marked **unverified**.
+Each mechanism the world and its scenarios rest on, with where it is documented or where I observed it. Aliases in **bold** are the assignment brief's own; the rest are defined in the table at the end. Each row is marked with its kind:
+- **Observed:** I saw it myself in a container run (`research/observed/`).
+- **Source:** I read it in code at the stated version.
+- **Documented:** it comes from the provider's or Pi's own documentation.
+- **Unverified:** not checked either way.
 
-## Mechanisms by scenario
+Sim Hours plants each scenario's fault through a fault that a published component declares. The "Sim fault" line under each scenario says which one stands in for the real mechanism, and where the simulation simplifies it.
 
-### S1. The ceiling that drops a struggling task (cause: plugin)
+## S1. The floor that forgot payments (cause: plugin)
 
-| Mechanism | Where | Kind |
-|---|---|---|
-| The cost ceiling is applied after every other rule, moves the task to the cheapest tier the floors allow, skips the payback, quiet-call, spacing and max-switch rules, and is re-applied on every later call | Plugin source, `src/policy.ts` (`decide`, "Hard limits apply last") at the interim commit | Source |
-| Spend is counted at list price from each call's reported usage, in `message_end` | Plugin source, `src/index.ts` | Source |
-| `gpt-6.2-sol` list prices: $2.00 input, $0.10 cache read, $2.50 cache write (30 min), $10.00 output | **Prompt caching prices B**; OpenAI pricing; Pi catalog `openai-codex.json` | Documented |
-| Decoy: a round trip strong → cheap → strong within the cache lifetime still reads the strong model's old prefix | Observed probe 2026-12-08, calls 5–6 (11,264 tokens read on return); Pi source `transform-messages.ts` keeps same-model messages unchanged | **Observed** |
-| A model switch starts cold on the new model | Observed probe 2026-12-08, call 5; **Pi extensions** (`docs/virtual-models.md`: "Switching models between turns is allowed but loses the prompt cache") | **Observed** |
-
-### S2. The step-up that did not step up (cause: Pi and the Codex backend)
+Sim fault: `routed-harness.policy_field_renamed`. In the simulation, the field the floor is read from stops holding the data. In the real plugin, the data is gone because compaction removed the tool calls it was derived from.
 
 | Mechanism | Where | Kind |
 |---|---|---|
-| Pi 1.8.0's Codex provider sends a mid-session effort change as a `configuration_update` item and pins the first effort as the request-level effort (`effortBaseline: "initial"`) | Pi source, `pi-ai/dist/api/openai-codex-responses.js` and `openai-responses-shared.js` (`pushConfigurationUpdate`); Pi catalog marks `gpt-6.2-sol` `supportsMidConvoEffort: true` | Source |
-| On the Codex backend, "medium + a high update can reason less than request-level high" | Pi source comment in `openai-codex-responses.js` (`buildRequestBody`), citing Pi issue #12361 | Source; the reasoning shortfall itself is **unverified** by me |
-| `configuration_update` keeps the prompt cache; changing top-level `reasoning.effort` does not | **Prompt caching prices B** (OpenAI prompt caching guide, prefix-affecting settings) | Documented |
-| Decoy: the effort change busted the cache | Ruled out by observation: probe 2026-12-08, call 3 read 11,008 of 11,326 prompt tokens from cache after medium → high | **Observed** |
-| Routers prefer an effort change over a model switch because it keeps the cache | **Auto routers** | Documented |
-| On the top tier the plugin's only escalation is an effort raise (`effort-only`, `step-up-effort`), and the `jev` engine always returns effort `medium` | Plugin source, `src/policy.ts`, `src/engines/jev.ts`, `src/engines/rules.ts` | Source |
+| The plugin builds its features from `request.messages`, the context Pi is about to send | Plugin source, `src/index.ts` line 114 | Source |
+| `pathsTouched` comes only from tool-call arguments (`read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands) | Plugin source, `src/features.ts` lines 47–56 | Source |
+| The floor is recomputed from `pathsTouched` on every call and is not kept in the router state, which holds tier, effort and counters only | Plugin source, `src/policy.ts` lines 32 (`floorFor`) and 81; `src/types.ts` line 117 (`RouterState`) | Source |
+| After a compaction, the model sees the system prompt, the summary and the messages from `firstKeptEntryId` on; older tool calls are no longer in the context | Pi compaction docs (`docs/compaction.md` lines 45–49); `research/research-pi.md` Q8 | Documented |
+| `keepRecentTokens` defaults to 20,000; compaction starts when the context exceeds the window minus `reserveTokens` (16,384) | Pi compaction docs (`docs/compaction.md` lines 32–45) | Documented |
+| The summary carries `<read-files>` and `<modified-files>` lists as text, which `features.ts` does not parse | Pi compaction docs (`docs/compaction.md` lines 202, 236, 266) | Documented |
+| Virtual-model router state survives compaction | **Pi extensions** (`docs/virtual-models.md` line 107) | Documented |
+| Compaction checks the window of the physical model each request is routed to: 500,000 for `gpt-6.2-sol`, 1,048,576 for DeepSeek V4.1 Flash | **Pi extensions** (`docs/virtual-models.md` line 29); Pi catalog (`openai-codex.json`, `openrouter.json`) | Documented / Source |
+| A compaction is also a cache reset: summary requests disable cache writes and use a fresh session id, and the plugin clears its cache ledger on `session_compact` | Pi compaction docs; `research/research-pi.md` Q6; plugin source `src/index.ts` line 155 | Documented / Source |
 
-### S3. Three price sheets for one cheap model (cause: provider and gateway)
+## S2. The cache that stopped matching (cause: Pi, through an extension)
 
-| Mechanism | Where | Kind |
-|---|---|---|
-| DeepSeek's own prices for V4.1 Flash: $0.15 / $0.30 cache miss, $0.003 / $0.006 cache hit, $0.60 / $1.20 output (off-peak / peak); no cache-write fee; peak is 01:00–04:00 and 06:00–10:00 UTC on weekdays | DeepSeek pricing | Documented |
-| Pi's catalog prices `openrouter/deepseek/deepseek-v4.1-flash` at $0.051 input, $0.018 cache read, $0.48 output | Pi catalog `pi-ai/dist/providers/data/openrouter.json` (1.8.0) | Source |
-| OpenRouter can serve a model from any of its hosts unless `provider.order` / `only` pins one, and lists different prices per host | OpenRouter provider selection; OpenRouter `/models/{id}/endpoints` | Documented |
-| OpenRouter reports the billed cost in `usage.cost`; Pi passes it through as `totalFromProvider` | OpenRouter usage accounting; Pi source `models.ts` (`calculateCost`) | Documented / Source |
-| How DeepSeek peak pricing passes through OpenRouter | not documented anywhere I found | **Unverified** |
-| Pi's catalog hides `medium` effort for this model (`thinkingLevelMap.medium: null`), so Pi clamps a `medium` request up to `high` | Pi catalog `openrouter.json`; **Pi extensions** / Pi source `models.ts` (`clampThinkingLevel`: "moves up to the next supported level first") | Source |
-| The Codex login reports no cache-write tokens; uncached prompt tokens come back as `input`, which the plugin's estimator prices at the write rate | Observed probe 2026-12-08 (cacheWrite 0 on all 16 calls); plugin source `src/cost.ts` (`estimateCall`) | **Observed** |
-| `prices.yaml` uses DeepSeek's direct peak prices for the cheap tier | Plugin source, `prices.yaml` (checked 2026-12-07) | Source |
-
-### S4. The ticket that picked its own model (cause: the plugin's engine)
+Sim fault: `pi-sessions.prompt_prefix_changed`. The world's `copperline-context` 0.4 extension rewrites the head of the prompt on every request. Two simplifications in the simulation:
+- In real Pi 1.8.0, `before_agent_start` fires once per agent run, not per call.
+- Pi replays a prompt changed there as a mid-conversation patch on models that accept one, which keeps the cached prefix. A per-request rewrite of the head goes through `context_with_system`.
 
 | Mechanism | Where | Kind |
 |---|---|---|
-| One injected sentence moved Jev's choice on 73.5% of tickets in an independent test | **Jev injection report 2026** (the underlying evaluation, jev-evaluation run `full-20260919`, was read only through the report) | Documented, secondhand |
-| The `jev` engine sends Jev the first 2,000 characters of the task text on every call | Plugin source, `src/engines/jev.ts` | Source |
-| On the first call `decide()` takes trusted advice (confidence ≥ 0.8) directly (`start-engine`), and floors apply only once a protected path has been touched | Plugin source, `src/policy.ts` (`decide`, `floorFor`) | Source |
-| Jev is reached as an OpenRouter classifier (`typesafe/jev-1.14`) | Observed container smoke check, 2026-12-08 (`scripts/smoke-jev.ts`) | **Observed** |
+| An extension can change the system prompt before a run (`before_agent_start` returns `systemPrompt`) or edit the full request, system message included, before each call (`context_with_system`) | **Pi extensions** (`docs/extensions.md` lines 615–659 and 829–844); `research/research-pi.md` line 167 | Documented |
+| A prompt-section change becomes a section patch, and "models that accept [mid-conversation system messages] retain their cached prefix"; `gpt-6.2-sol` on the Codex login is marked `supportsMidConvoSystemMessages: true` | **Pi extensions** (`docs/extensions.md` line 827); Pi source `core/system-prompt.js` (`diffSystemPromptSections`); Pi catalog `openai-codex.json` | Documented / Source |
+| A cache hit needs the entire rendered prefix to match | **Prompt caching prices B** | Documented |
+| Pi 1.8.0's own system prompt holds no date, time or git status, only the preamble, tools, rules, docs paths, context files, skills and `cwd` | Pi source, `core/system-prompt.js` (`buildSystemPromptSections`) | Source |
+| With a stable prefix, same-model calls read 97–99% of the prompt from cache, both after an effort change and after a return from another model | Observed probe 2026-12-08 | **Observed** |
+| Cache hits are best effort: some calls miss with an unchanged prefix (call 2 in both probe runs, call 8 in one) | Observed probe 2026-12-08; **Prompt caching prices B** ("do not ... guarantee a cache hit") | **Observed** |
+| My plugin registers no prompt or request hook (only `session_start`, `message_end`, `session_compact`, `agent_end`) | Plugin source, `src/index.ts` | Source |
+
+## S3. The cache that vanished from the bill (cause: provider)
+
+Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two shapes v1 `cached_tokens` and v2 `cache_read_tokens`. Real providers differ the same way under other names, as the first rows show.
+
+| Mechanism | Where | Kind |
+|---|---|---|
+| OpenAI's Responses API reports `usage.input_tokens_details.cached_tokens` (and `cache_write_tokens`); OpenAI-style Chat Completions report `usage.prompt_tokens_details.cached_tokens` | **Prompt caching prices B**; `research/research-providers.md` lines 134, 326 | Documented |
+| DeepSeek reports `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` | DeepSeek pricing (KV cache guide); `research/research-providers.md` line 221 | Documented |
+| Other providers use `cache_read_input_tokens` (Anthropic-style), top-level `cached_tokens`, or `prompt_tokens_details.cached_tokens` | `research/research-providers.md` lines 245, 261, 279, 305 | Documented |
+| OpenRouter reports `prompt_tokens_details.cached_tokens` and `cache_write_tokens`, plus the billed `usage.cost` | OpenRouter usage accounting; `research/research-providers.md` line 356 | Documented |
+| Pi normalises these shapes to one `usage.cacheRead`: Responses reads `input_tokens_details.cached_tokens`; Chat Completions tries `prompt_tokens_details.cached_tokens`, then `prompt_cache_hit_tokens`, then `cached_tokens` | Pi source, `pi-ai/dist/api/openai-responses-shared.js` (usage block) and `openai-completions.js` line 1128; `research/research-pi.md` Q7 | Source |
+| Harbor's Pi agent takes `cached_tokens = cacheRead` from the session file, and its cost from Pi's `usage.cost.total` | **Harbor agents**; `research/research-harbor.md` (`pi.py:795-837`) | Source |
+| The plugin's receipts and traces read only Pi's normalised `usage.cacheRead` | Plugin source, `src/index.ts` (`message_end`) | Source |
+| The Codex login reports cache reads correctly but never reports cache-write tokens, although OpenAI documents `cache_write_tokens` | Observed probe 2026-12-08 (cacheWrite 0 on all 16 calls) | **Observed** |
+| How each OpenRouter host for DeepSeek V4.1 Flash reports cached tokens | not checked: the cheap tier is blocked until the OpenRouter credit is added | **Unverified** |
 
 ## Mechanisms the world relies on
 
 | Mechanism | Where | Kind |
 |---|---|---|
 | A model change made during a run takes effect at the next provider request | **Pi extensions**; Pi source `agent-loop.ts` (`prepareRequest`); observed probe 2026-12-08 (each change showed on the very next call) | **Observed** |
+| A model switch starts cold on the new model; a quick return reads the first model's old cache | Observed probe 2026-12-08, calls 5–6; **Pi extensions** (`docs/virtual-models.md`) | **Observed** |
+| An effort change keeps the cache on the Codex login (sent as a `configuration_update`) | Observed probe 2026-12-08, call 3; Pi source `openai-codex-responses.js` | **Observed** |
 | Pi drops another model's thinking blocks, signatures and encrypted reasoning after a switch | **Pi extensions**; Pi source `transform-messages.ts` | Source |
-| Compaction rewrites the history the model sees, and summary calls disable cache writes and use a fresh session id, so the next call starts cold | Pi compaction docs (`docs/compaction.md`); Pi source `compaction.ts` | Documented / Source |
-| Anthropic cache read 0.1× (most models) or 0.05× (Opus/Sonnet 5.5) of input, write 1.25× (5 min) or 2× (1 h) | **Prompt caching prices A** | Documented |
-| OpenAI GPT-5.6+ cache write 1.25× for a 30-minute minimum lifetime, read 0.05× on GPT-6.2 Sol; the cache "may" be kept longer; keys "do not ... guarantee a cache hit" | **Prompt caching prices B** | Documented |
-| Cache hits are best effort: in the probe, call 2 missed in both runs, and one same-model call missed with no change | Observed probe 2026-12-08 | **Observed** |
-| OpenRouter sticky routing keeps a conversation on one host while its cache is warm, for up to 60 minutes of inactivity | OpenRouter prompt caching | Documented |
+| Cache prices and lifetimes: Anthropic read 0.05–0.1× and write 1.25× (5 min) or 2× (1 h); OpenAI GPT-6.2 Sol read 0.05× and write 1.25× (30-minute minimum); DeepSeek read about 0.02× with no write fee | **Prompt caching prices A**; **Prompt caching prices B**; DeepSeek pricing | Documented |
+| OpenRouter keeps a conversation on one host while its cache is warm, for up to 60 minutes of inactivity, and can use any host unless `provider.order`/`only` pins one; Pi sends no pinning by default (`openRouterRouting: {}`) | OpenRouter prompt caching; OpenRouter provider selection; Pi source `openai-completions.js` | Documented / Source |
 | Harbor 0.28.0 ships a Pi agent that the plugin's adapter subclasses | **Harbor agents**; `harbor/pi_routed.py` | Documented / Source |
 
 ## Aliases not in the brief
@@ -67,12 +75,11 @@ Each mechanism the world and its scenarios rest on, with where it is documented 
 | Plugin source | This repository at the interim commit: `src/`, `policy.yaml`, `prices.yaml` | — |
 | Pi source | `@earendil-works/pi-coding-agent` 1.8.0 and its `pi-ai` package, as installed in `node_modules/` (compiled `dist/`) | 2026-12-08 |
 | Pi catalog | Pi 1.8.0's model data, `pi-ai/dist/providers/data/*.json` | 2026-12-08 |
-| Pi compaction docs | Pi 1.8.0 `docs/compaction.md`, summarised in `research/research-pi.md` Q8 | 2026-12-07 |
+| Pi compaction docs | Pi 1.8.0 `docs/compaction.md` (in `node_modules/@earendil-works/pi-coding-agent/docs/`), summarised in `research/research-pi.md` Q8 | 2026-12-08 |
 | Observed probe 2026-12-08 | `research/observed/` in this repository: two container runs of `scripts/probe-cache.ts` on the Codex login | 2026-12-08 |
 | DeepSeek pricing | https://api-docs.deepseek.com/quick_start/pricing and https://api-docs.deepseek.com/guides/kv_cache | 2026-12-07 |
 | OpenRouter provider selection | https://openrouter.ai/docs/guides/routing/provider-selection | 2026-12-07 |
 | OpenRouter usage accounting | https://openrouter.ai/docs/cookbook/administration/usage-accounting | 2026-12-07 |
 | OpenRouter prompt caching | https://openrouter.ai/docs/guides/best-practices/prompt-caching | 2026-12-07 |
-| OpenAI pricing | https://developers.openai.com/api/docs/pricing | 2026-12-07 |
 
 The pages opened on 2026-12-07 are summarised, with quotes, in `research/research-providers.md` and `research/research-pi.md`.

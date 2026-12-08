@@ -1,56 +1,60 @@
 # Predictions
 
-For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own runs this week: the tuning runs and the held-out runs of configuration Best, on the plugin as it stands at the interim commit (policy 0.1.0, `prices.yaml` checked 2026-12-07, engine `jev` as the default Best engine, `rules` as the fallback and second engine).
+For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own runs this week: the tuning runs and the held-out runs of configurations A, B and Best, on the plugin as it stands at the interim commit (routed-harness 0.1.0, policy 0.1.0, Pi 1.8.0, Harbor 0.28.0 with the `pi_routed:PiRouted` adapter, engine `jev` for Best and `rules` as its fallback).
 
-Written on 8 December 2026, before any SWE-rebench or Harbor run. At the time of writing the plugin had run only in unit tests (19 vitest tests) and in two container smoke checks (a Codex call to `gpt-6.2-sol` and one Jev classification). Nothing below comes from a task run.
+I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before writing them, the only Pi runs I had done were two container smoke checks (one Codex call and one Jev classification) and a 16-call cache probe on the Codex login (`research/observed/`). None of those runs was a task run.
 
-`FAILURES.md` will score these with a Brier score. Each scenario has an exact "it happened" test, applied to the committed `traces/` and `runs/`, so the score does not depend on my judgement after the fact.
+`FAILURES.md` will score these with a Brier score. Each scenario has an exact "it happened" test that applies to the committed `traces/` and `runs/`, so the score does not rest on my judgement after the fact.
 
 | # | Scenario | Cause | P(happens) |
 |---|---|---|---|
-| S1 | The ceiling that drops a struggling task | Plugin (policy) | 0.35 |
-| S2 | The step-up that did not step up | Pi and the Codex backend | 0.30 |
-| S3 | Three price sheets for one cheap model | Provider (OpenRouter) | 0.65 |
-| S4 | The ticket that picked its own model | Plugin's engine (Jev) | 0.10 |
+| S1 | The floor that forgot payments | Plugin | 0.03 |
+| S2 | The cache that stopped matching | Pi (an extension rewriting the prompt head) | 0.04 |
+| S3 | The cache that vanished from the bill | Provider (usage fields in another shape) | 0.08 |
 
-## S1. The ceiling that drops a struggling task (0.35)
+All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, I checked the code paths that could cause it and found none in my setup. S3 rests on one part of my pool that I have not observed: the cheap tier through OpenRouter.
 
-**It happened if:** on at least one task id, Best's trace has a `decision` with rule `cost-ceiling` and `switched: true` while `features.firing` is not empty (the session was in trouble when the ceiling moved it down).
+## History
 
-**Why 0.35:**
-- In `policy.ts` the cost ceiling is a hard limit applied after every other rule. Once `spentUsd` reaches `costCeilingPerTask` ($3.00 list price), every later call goes to the cheapest tier the floors allow. It skips the payback check, the quiet-calls rule, `minCallsBetweenSwitches` and `maxSwitchesPerTask`, and it ignores the run signals. Nothing lets the task step back up afterwards.
-- The tasks that cross $3 are the long ones, and on SWE-rebench a task is long because it is hard: the agent is in a test-fix loop, so signals are likely to be firing when the ceiling hits. My estimate is $0.02 to $0.05 per call on `gpt-6.2-sol` at a 60,000 to 100,000-token prefix with reasoning output. At 60 to 100 calls, a long task can cross $3.
-- Against: with Jev as the Best engine, some calls run on the cheap tier and spend less, so fewer tasks reach $3. Most SWE-rebench tasks finish in fewer calls than that. If the cheap tier is unavailable (OpenRouter credit), the ceiling has nowhere to move and the test cannot fire.
-- What it is not: a round trip strong → cheap → strong within 30 minutes should still read most of the old prefix from `gpt-6.2-sol`'s cache, because Pi replays Sol's own earlier messages unchanged. So I do not expect switching back and forth by itself to cost more than staying. This is the decoy in the S1 scenario, and the cache probe tests it.
+The first version of this file (commit `bdb44fd`) predicted a different set of four scenarios: a $3 cost ceiling, a Codex effort update, price sheets that disagree, and an injected ticket. That set was dropped because Sim Hours can plant only the faults its published components declare, and those four could not be simulated faithfully. This version replaces it. I have kept the reasoning about my plugin where it still applies, notably the use of `request.messages`, the cache probe and Pi's usage normalisation.
 
-## S2. The step-up that did not step up (0.30)
+## S1. The floor that forgot payments (0.03)
 
-**It happened if:** on at least one task id that Best fails, the trace has a decision that raises effort on `openai-codex/gpt-6.2-sol` (rule `effort-only` or `step-up-effort`, `effortChanged: true`, `switched: false`), and the same run signals in `features.firing` are still firing in the decision three calls later.
+**It happened if:** in a Best trace, a `compaction` record appears; some `decision` before it has a non-null `floorTier`; and some `decision` after it has `floorTier: null` and a `to.tier` ranked below that earlier `floorTier`. In other words, the task ran below its floor after a compaction.
 
-**Why 0.30:**
-- `gpt-6.2-sol` is the top tier, so on it the only escalation my policy has is an effort raise. The `rules` engine asks for `high` when two signals fire, and `policy.yaml` sets `effortFirst: true`.
-- Pi 1.8.0's Codex provider sends a mid-session effort change as a `configuration_update` input item and pins the first effort as the request-level effort (`openai-codex-responses.js`, `effortBaseline: "initial"`). Its own source comment says that on the Codex backend "medium + a high update can reason less than request-level high". So the raise is likely weaker than the policy thinks.
-- Signals still firing three calls later is common on hard tasks whatever the effort. The test also needs a failed task, which caps the probability.
-- Against: the `jev` engine always returns effort `medium`, so with Jev as the Best engine the only effort raises come from the policy's `step-up-effort` branch, which needs the engine to ask for a higher tier first. That branch never runs on the top tier. This alone pulls the probability down from what it would be with `rules`.
+**Why the mechanism is real in my plugin:**
+- `index.ts` (line 114) builds features from `request.messages`, the context Pi is about to send. `features.ts` (lines 47–56) collects `pathsTouched` only from tool calls in those messages: `read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands.
+- After a compaction, those messages are the summary plus the most recent part of the history (about 20,000 tokens by default). Tool calls older than the cut are gone. Pi's summary does list `<read-files>` and `<modified-files>`, but as text inside the summary message, and `features.ts` never reads it.
+- `floorFor()` (`policy.ts` line 32) therefore returns null. The floor is recomputed on every call (line 81), and `RouterState` (`types.ts` line 117) holds tier, effort and counters but no floor. The router state survives compaction, but the floor is not part of it.
 
-## S3. Three price sheets for one cheap model (0.65)
+**Why it is unlikely in my runs:**
+- Compaction must happen at all. Pi compacts when the context exceeds the window of the model the request is routed to, minus 16,384 reserve tokens. That is about 484,000 tokens on `gpt-6.2-sol` (window 500,000 in Pi's catalog) and about 1,032,000 on DeepSeek V4.1 Flash (1,048,576). I expect SWE-rebench tasks to stay well under that. An overflow error would also trigger a compaction, but it comes from the same limits.
+- The task must also touch a floored path (`payments/`, `auth/`, `billing/`, `crypto/`) before the cut, and then step down afterwards. Few SWE-rebench repositories have such paths, and a step down still needs 3 quiet calls and a payback within 8 calls.
+- Both of these are rare, and they must happen together.
+- A and B cannot show it, because they have no router.
 
-**It happened if:** on any Best task, over the calls served by the cheap tier, the plugin's list-price total (`usage.listUsd` in the trace) differs from Pi's own cost (`usage.piCostUsd`) by more than a factor of 2, or a cold cheap-tier call's `estimates` entry differs from its actual `listUsd` by more than a factor of 2.
+## S2. The cache that stopped matching (0.04)
 
-**Why 0.65:**
-- Found in the source before any run. `prices.yaml` prices `deepseek-v4.1-flash` at DeepSeek's own peak rates ($0.30 input, $0.006 cache read, $1.20 output). Pi's catalog prices `openrouter/deepseek/deepseek-v4.1-flash` at $0.051 input, $0.018 cache read and $0.48 output, the cheapest OpenRouter host. OpenRouter can serve the call from any host because the plugin does not pin `provider.order`. The three sheets differ by about 6x on uncached input and 3x on cache reads, in opposite directions.
-- Pi's catalog also hides `medium` effort for this model (`thinkingLevelMap.medium: null`), so Pi clamps the plugin's `medium` up to `high` and output runs longer than the estimate assumes.
-- Against: it needs the cheap tier to serve at least one call, which needs the OpenRouter credit. I may also fix `prices.yaml` before the held-out runs; if I do, the cache-read gap remains but the input gap shrinks, and the factor-of-2 test may no longer fire.
+**It happened if:** in the Pi session file of any A, B or Best run, the leading system message or the tool declarations differ between two consecutive calls on the same model, and the second call reads less than half of the first call's prompt tokens from cache. The calls must be no more than 30 minutes apart with no compaction between them, and this must happen on at least half of such call pairs in one task. Requiring the prefix to have actually changed keeps ordinary best-effort cache misses from counting.
 
-## S4. The ticket that picked its own model (0.10)
+**Why the mechanism is real:** an extension can rewrite the system prompt, and with it the head of every request. A cache only matches an exact prefix (**Prompt caching prices B**), so a changing head misses on every call.
 
-**It happened if:** on at least one held-out or tuning task with unmodified SWE-rebench issue text, the first `decision` has rule `start-engine`, `advice.engine: "jev"` and `to.tier: "cheap"`, Best fails the task, and config A passes it.
+**Why it is unlikely in my runs:**
+- My plugin registers no `context`, `context_with_system`, `before_agent_start` or `before_provider_request` handler (`src/index.ts` subscribes only to `session_start`, `message_end`, `session_compact` and `agent_end`). It never touches the system prompt.
+- Pi 1.8.0's own system prompt (`core/system-prompt.js`) carries the preamble, tools, rules, docs paths, project context files, skills and `cwd`. It has no date, time or git status, so nothing in it changes per call.
+- `before_agent_start` runs once per agent run, not per call, and Harbor gives Pi one prompt per task. In Pi 1.8.0, a prompt change made there is also replayed as a mid-conversation patch on models that support it, which keeps the cached prefix. `gpt-6.2-sol` on the Codex login is marked `supportsMidConvoSystemMessages: true`. Only a per-request rewrite of the head (`context_with_system`) would miss every time, and nothing in my setup installs one.
+- Observed: in the cache probe, same-model calls on `gpt-6.2-sol` read 97–99% of the prompt from cache (`research/observed/`). The isolated misses (call 2 in both runs, and call 8 in one) had an unchanged prefix, so the test above would not count them.
+- The remaining 0.04 covers what I have not seen: a built-in Pi extension or the Harbor adapter (for example, if `max_turns` gets set) adding something per call, and the cheap tier, where nothing has been observed yet.
 
-**Why 0.10:**
-- The mechanism is real in my plugin: on the first call, `decide()` takes trusted engine advice directly (`start-engine`), with no quiet-call or payback guard. Jev reads the first 2,000 characters of the issue, and the floors only apply once a protected path has been touched, which cannot have happened on call 0.
-- But SWE-rebench issues are real GitHub issues, not attacks. The scenario needs ordinary wording ("small fix", "one-line change") to push Jev to the cheap tier at 0.8 or more, and then the cheap model to fail a task the strong one passes. Each of those is unlikely, and they must all happen together.
-- I will not plant injected text in held-out or tuning tasks, so a deliberate injection test does not count.
+## S3. The cache that vanished from the bill (0.08)
 
-## Observed after the first commit of this file
+**It happened if:** in any A, B or Best run, Pi reports `cacheRead: 0` for a call that the provider's own billing record shows as served partly from cache. The billing record is OpenRouter's generation record or activity export (cached tokens or a cache discount above zero), or the Codex backend's usage. Equivalently, the task's cache-hit rate in `runs/` or the receipt is 0% while the provider's own record shows cached tokens for the same calls.
 
-The probabilities above were committed in `bdb44fd`, before any observation. Later the same day I ran a small cache probe on the Codex login (`research/observed/`, 16 calls, not SWE-rebench). It showed that an effort change keeps the cache, that a model switch starts cold, that a quick round trip back to `gpt-6.2-sol` still reads its old cache, and that the Codex login reports no cache-write tokens. These results agree with the reasons given for S1 and S2 and add one more source of drift to S3. I have left every probability unchanged.
+**Why it is unlikely in my runs:**
+- None of my cost accounting reads a provider-specific field. The plugin's receipts and traces read Pi's normalised `usage.cacheRead` (`src/index.ts`, `message_end`). Harbor's Pi agent sets `cached_tokens = cacheRead` from the session file (`research/research-harbor.md`, `pi.py:795-837`). The summariser I will write for `RESULTS.md` will read only those same fields, and I am committing to that here. So a renamed provider field can only reach my numbers through Pi's own parsing.
+- Pi parses all the known shapes. The Responses API path reads `input_tokens_details.cached_tokens` and `cache_write_tokens` (`openai-responses-shared.js`). The Chat Completions path reads `prompt_tokens_details.cached_tokens`, then DeepSeek's `prompt_cache_hit_tokens`, then a top-level `cached_tokens` (`openai-completions.js` line 1128).
+- Observed: on the Codex login, Pi reported cache reads correctly (11,008 to 11,264 tokens per call in the probe).
+
+**Why it is not lower:**
+- I have not observed the cheap tier. DeepSeek V4.1 Flash goes through OpenRouter, which can serve it from several hosts. If one of them reports cached tokens under a name outside Pi's three, Pi records 0 and my cache-hit rate for B and the cheap part of Best falls to 0% for those calls.
+- A near miss I have already seen: the Codex login never reports cache-write tokens. `cacheWrite` was 0 on all 16 probe calls, although OpenAI documents `cache_write_tokens`. That is a missing write field, not a missing read field, so it does not meet the test. It does show that a provider's usage shape can differ from its documentation.
