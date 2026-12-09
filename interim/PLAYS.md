@@ -10,9 +10,9 @@ For each incident: my own play through to the debrief, and the baseline agents' 
 - `baseline-abstain` investigates nothing and names no cause.
 - `baseline-blame-latest-write` names the component with the newest write as the cause.
 
-All three incidents passed `baselines_fail`, so both baselines failed every one: tier `non_existent` and no root-cause match (`ADMISSION.md`).
+All three incidents passed the `baselines_fail` check (`ADMISSION.md`), which requires the built-in baselines to fail. Admission reports only that pass or fail, not the baselines' scores, tiers or moves, so I do not list any.
 
-Admission reports only pass or fail for these baselines, not their individual moves.
+My own plays are pending for the same reason as the agent run: the incidents are not yet open to play on Sim Hours.
 
 ## My plays
 

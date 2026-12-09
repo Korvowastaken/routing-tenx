@@ -32,6 +32,9 @@ oracle_trajectory:
     evidence_id: ev-changes
 - tool: read_evidence
   args:
+    evidence_id: ev-incidents
+- tool: read_evidence
+  args:
     evidence_id: ev-trace
 - tool: read_evidence
   args:
@@ -48,6 +51,14 @@ oracle_trajectory:
   args:
     finding_id: finding-1
     evidence_id: ev-runners
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-policy
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-changes
 - tool: cite
   args:
     finding_id: finding-1

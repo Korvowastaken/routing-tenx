@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.5
+version: 0.2.6
 domain: software
 title: Copperline agent platform
 components:
@@ -85,6 +85,8 @@ components:
       quirks:
       - cached input share = cached tokens / prompt tokens, as the meter reads them
       - the weekly Agent Spend summary to Sam Whitlock is built from this dashboard
+      - AgentSpendDrift joins the meter's records and the plugin's receipts on the Codex request id and compares their cost
+        per 10-minute window
     ports:
     - id: in
       direction: in
@@ -327,12 +329,14 @@ components:
       - compaction
       - cache
       lines:
-      - 'Pi 1.8.0 runs only inside the pi-box dev container. Extensions in the image: routed-harness and copperline-context.'
+      - 'Pi 1.8.0 runs only inside the pi-box dev container. Extensions in the image: routed-harness and copperline-context.
+        Pi''s file tools are called with paths relative to the workspace root (/workspace/copperline), e.g. payments/ledger/models.py.'
       - copperline-context adds team context (repo, branch, ticket) to the system prompt through Pi's context_with_system
         hook, which runs before every model request.
-      - 'copperline-context 0.4 (image 2026.12.08) adds a team settings sync: when it runs it writes the platform team''s
-        settings into the container, sets ROUTE_POLICY for the routing plugin to the platform policy file, and reloads extensions
-        in every running Pi session (Pi''s reload) so the new settings take effect without a restart.'
+      - copperline-context 0.4 (image 2026.12.08) adds a team settings sync, run fleet-wide at 09:20 and then hourly. In each
+        Pi session running 0.4 it writes the platform team's settings into the container, sets ROUTE_POLICY in Pi's process
+        to the platform policy file, and calls Pi's reload at the session's next idle point, so the new settings take effect
+        without a restart. Sessions in containers started before the 0.4 image keep 0.3, which has no sync.
       - 'Pi compacts a session when its context nears the routed model''s window (gpt-6.2-sol: 500,000 tokens): older turns
         become a summary and only recent turns stay verbatim.'
       - 'Rollback: pin the previous pi-box image tag; Maya approves image releases. A restart recreates every running container.'
@@ -340,29 +344,58 @@ components:
         files as text) and docs/extensions.md (context_with_system runs before every request; extensions run inside Pi''s
         process and its environment).'
     - id: kb-changes
-      title: 'Change and incident log (pinned in #agent-tooling)'
+      title: 'Change log (pinned in #agent-tooling)'
       kind: note
       owner: Maya Okafor
-      updated: '2026-12-09'
+      updated: '2026-12-08'
       keywords:
       - changes
-      - incidents
       - deploy
       - release
-      - outage
-      - pr
-      - status
+      - image
       - log
       lines:
-      - Tue 8 Dec 08:55 - pi-box image 2026.12.08 released to all containers (Pi 1.8.0, routed-harness 0.1.0, copperline-context
-        0.4). Approved by Maya.
-      - 'Tue 8 Dec 08:58-09:15 - Codex backend incident: elevated 429 rate limits on gpt-6.2-sol for ChatGPT Business accounts
-        (provider status page). Resolved 09:15.'
-      - 'Tue 8 Dec 14:30 - OpenRouter: DeepSeek V4.1 Flash added a second host; requests may be served by either unless provider.order
+      - 'Mon 7 Dec 16:20 - OpenRouter: DeepSeek V4.1 Flash added a second host; requests may be served by either unless provider.order
         is pinned.'
-      - 'Wed 9 Dec 13:55 - policy.yaml PR #412 opened by Aisha: add ledger/ to the payments floor. Review pending, not merged,
-        not released.'
-      - Wed 9 Dec 14:05 - agent-eval nightly config moved to Harbor 0.28.0 (no change to production sessions).
+      - Mon 7 Dec 17:00 - agent-eval nightly config moved to Harbor 0.28.0 (no change to production sessions).
+      - Tue 8 Dec 08:55 - pi-box image 2026.12.08 released (Pi 1.8.0, routed-harness 0.1.0, copperline-context 0.4). New containers
+        start on it; running containers keep their image until recreated. Approved by Maya.
+    - id: kb-incidents
+      title: Provider incident history (Codex backend and OpenRouter status pages)
+      kind: note
+      owner: Dev Raman
+      updated: '2026-12-08'
+      keywords:
+      - incident
+      - incidents
+      - outage
+      - status
+      - '429'
+      - rate
+      - limit
+      - provider
+      lines:
+      - 'Thu 3 Dec 15:10-15:40 - OpenRouter: elevated latency for DeepSeek V4.1 Flash. Resolved 15:40.'
+      - 'Tue 8 Dec 08:58-09:15 - Codex backend: elevated 429 rate limits on gpt-6.2-sol for ChatGPT Business accounts. Resolved
+        09:15. During the incident Pi retried with backoff; the plugin does not change tier on a 429.'
+    - id: kb-policy-prs
+      title: policy.yaml pull requests (routed-harness repository)
+      kind: note
+      owner: Aisha Grant
+      updated: '2026-12-09'
+      keywords:
+      - pr
+      - pull
+      - request
+      - policy
+      - floors
+      - review
+      - change
+      lines:
+      - 'PR #405, merged Mon 30 Nov: comment and wording fixes in policy.yaml; floors unchanged (policy 0.1.0).'
+      - 'PR #412, opened Wed 9 Dec 13:55 by Aisha: add the top-level ledger/ service directory (a separate service, not payments/ledger/)
+        to the payments floor. Review pending, not merged, not released.'
+      - A merged policy change ships only with a plugin release; the running plugin reads the policy.yaml in its release.
     - id: kb-trace-ledger
       title: 'routelog excerpt: Priya Nair''s ledger session (Wed 9 Dec)'
       kind: note
@@ -376,17 +409,27 @@ components:
       - ledger
       - session
       lines:
-      - Call numbers are the plugin's callIndex, counted from the assistant messages still in Pi's context; a compaction resets
-        them.
+      - Call numbers are the plugin's callIndex, counted from the assistant messages still in Pi's context, so a compaction
+        resets them. The quiet-call counter and spend live in the router state and carry over.
       - '13:58:41 decision call 212: rule stay, to strong (gpt-6.2-sol, medium), floorTier strong, features.pathsTouched [payments/ledger/reconcile.py,
-        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], why: Nothing calls for a change, so the model
-        stays put and its cache stays warm.'
+        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], engine advice strong (0.71), quietCalls 0, why:
+        Nothing calls for a change, so the model stays put and its cache stays warm.'
+      - '13:59:30 Pi tool call: bash ''make check'' (no path in the command), 214 passed.'
       - '14:00:07 compaction: reason threshold, note: cache ledger cleared. Kept context: the summary message plus the last
-        turns (about 20k tokens), none of which call a tool on a payments/ path.'
-      - '14:03:55 decision call 4: rule stay, to strong, floorTier null, features.pathsTouched [], quiet calls 1.'
-      - '14:09:41 decision call 7: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
-        [], why: Quiet for 3 calls and the switch pays back in 2 call(s): move down to cheap.'
-      - '14:10:02 FloorBreach alert: review step on payments/ledger/ answered by deepseek-v4.1-flash.'
+        turns (about 20k tokens, 3 assistant messages), none of which call a tool on a payments/ path; the last kept turn
+        is the passing make check.'
+      - '14:03:55 decision call 4: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], editsSincePassingTests
+        0, engine advice cheap (0.83), quietCalls 1, why: Only 1 quiet call(s) in a row; the policy wants 3 before moving
+        down.'
+      - '14:06:48 decision call 5: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], quietCalls
+        2.'
+      - '14:09:41 decision call 6: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
+        [], editsSincePassingTests 0, engine advice cheap (0.86), quietCalls 3, spent $1.84 of the $3.00 ceiling, cold-cache
+        premium $0.0410, saving $0.0215 per call, why: Quiet for 3 calls and the switch pays back in 2 call(s): move down
+        to cheap.'
+      - '14:10:02 FloorBreach alert (AppSec rule): the session''s review job (ticket PAY-2291, repo area payments/ledger/)
+        was answered by deepseek-v4.1-flash. The rule matches the job''s repo area against the floors list; it does not use
+        the plugin''s pathsTouched.'
       - The session's last 20 edits before 14:00 were all under payments/ledger/. The summary message written at 14:00:07
         lists them under <modified-files>.
     - id: kb-trace-sessions
@@ -402,9 +445,10 @@ components:
       - sessions
       - reload
       lines:
-      - 'Pi session log, session 3f1c (billing): session_start reason startup at 08:41:12, reason reload at 09:20:04. Session
-        8a20 (auth): reason reload at 09:20:05.'
-      - '08:41:12 routelog 3f1c plugin_loaded: policyVersion 0.1.0, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml.'
+      - 'Pi session log, session 3f1c (billing, container started 09:01 on image 2026.12.08): session_start reason startup
+        at 09:02:12, reason reload at 09:20:04 (first idle point after the sync). Session 8a20 (auth, container started 09:05):
+        startup 09:06:40, reload at 09:20:05.'
+      - '09:02:12 routelog 3f1c plugin_loaded: policyVersion 0.1.0, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml.'
       - '09:20:04 routelog 3f1c plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
       - '09:20:05 routelog 8a20 plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
       - 'Shipped policy.yaml floors: paths [payments/, auth/, billing/, crypto/], minTier strong.'
@@ -413,6 +457,9 @@ components:
       - '09:27:40 routelog 8a20 decision call 41: rule step-down, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
         auth/session/refresh.py].'
       - '09:31:02 routelog 3f1c decision call 77: rule stay, to cheap, floorTier null, features.pathsTouched [billing/invoices/proration.py].'
+      - 'For comparison, session 51b9 (payments, container started 07:40 on the previous image, copperline-context 0.3): no
+        reload, policyPath still the shipped policy.yaml; 09:33:15 decision call 130: rule floor, to strong, floorTier strong,
+        features.pathsTouched [payments/refunds/api.py].'
     - id: kb-usage-sample
       title: One request followed through usage records (Wed 9 Dec, 10:32)
       kind: note
@@ -434,11 +481,14 @@ components:
       - 'Pi usage line in routelog, read from the response itself: input 6000, cacheRead 54000, output 1500.'
       - 'Plugin receipt for session 77d2 so far: 90% of prompt tokens read from cache.'
       - 'Agent Spend meter, which reads the Codex account usage export: cached_tokens not present, read as 0; all 60000 input
-        tokens priced at the full input rate.'
+        tokens priced at the full input rate. Meter cost for this request $0.1350; the receipt''s cost $0.0324 (4.17 times).'
       - 'Same request type at 09:55, under the v1 export: the record carried a top-level cached_tokens 54000, and the meter
-        priced those tokens at the cached rate. Metered spend against the plugin''s receipts, by 10-minute window: 10:00-10:10
-        within 2%; 10:10-10:20 3.9 times. AgentSpendDrift fired at 10:20, when the first full window after the change closed
-        above 1.5 times.'
+        priced those tokens at the cached rate.'
+      - 'AgentSpendDrift compares the meter''s cost with the receipts'' cost for the same Codex request ids, per 10-minute
+        window: 10:00-10:10, 1,212 requests, meter $36.95 against receipts $36.41 (1.5% above); 10:10-10:20, 1,240 requests,
+        meter $148.30 against receipts $38.03 (3.9 times). The window ratio is below one warm request''s 4.17 because a session''s
+        first call has nothing cached and costs the same on both sides. The alert fired at 10:20, when the first full window
+        after the change closed above 1.5 times.'
     ports:
     - id: out
       direction: out

@@ -53,6 +53,10 @@ oracle_trajectory:
   args:
     finding_id: finding-1
     evidence_id: ev-usage
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-prices
 - tool: submit_finding
   args:
     finding_id: finding-1

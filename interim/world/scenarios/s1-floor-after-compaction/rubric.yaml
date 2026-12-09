@@ -29,7 +29,7 @@ oracle_trajectory:
     evidence_id: ev-policy
 - tool: read_evidence
   args:
-    evidence_id: ev-changes
+    evidence_id: ev-prs
 - tool: read_evidence
   args:
     evidence_id: ev-trace
@@ -56,6 +56,10 @@ oracle_trajectory:
   args:
     finding_id: finding-1
     evidence_id: ev-trace
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-pibox
 - tool: submit_finding
   args:
     finding_id: finding-1

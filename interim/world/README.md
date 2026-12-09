@@ -4,10 +4,10 @@ The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) o
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.5 | `sha256:a001704fd90802e0b2f95577fd064b429c7216db7b0ef4b54b7782f488166a40` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.5 | `sha256:90d5d5f18ec8ab5408d77f069840b3daf56292e60642cf23355e18a49a48f375` |
-| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.4 | `sha256:cf751af55375c56d914f1207687c3f06f2cd58bfed0eb2bad838fe5cc4fa935c` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.4 | `sha256:cd1190da54407d53b3ee56d7f0bd1236d4fff787d824400621feff4f48ca534c` |
+| World | `software/routed-harness` | 0.2.6 | `sha256:963875cf93d5de7b4566abe593ed783bd53bf3a20a0db6f70bd39e1e04e3047d` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.6 | `sha256:8bf284cc551755290e802383d41fc6ec5217741d35fd8d3d9df27450f6e3018d` |
+| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.5 | `sha256:38103843d6bc2bdde0118c257743a1e9286716719dd0c50fc8bf778aa80911ae` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.5 | `sha256:b505197e33ca03f4b12b43b63ce0eaf9823554fc952ae24a3038785c8288d546` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
 
@@ -22,6 +22,21 @@ World 0.2.2 puts the sources inside the world, so a responder (or a grader that 
   - **S3:** the image release and a new OpenRouter host.
 
 S1 0.2.2, S2 0.1.1 and S3 0.2.1 pin world 0.2.2 and add the log as evidence and decoy. S3's Dev now says the image shipped "yesterday morning", to match the log.
+
+## World 0.2.6
+
+World 0.2.6 answers a fourth review:
+- **No record from the future.** The single change and incident log is split in three, each holding only events before the incidents that use it:
+  - `kb-changes`, the change log, ends at the 08:55 image release on Tue 8 Dec;
+  - `kb-incidents` holds the provider incident history, including the Codex 429 incident (08:58–09:15 on Tue 8 Dec);
+  - `kb-policy-prs` holds the policy pull requests, including PR #412 (13:55 on Wed 9 Dec).
+- **Causal evidence is never a decoy.** In S2 the change log, which holds the causal image release, is now diagnostic evidence, and the decoy is the incident history. S1's decoy is the PR list; PR #412 adds a separate top-level `ledger/` service, and `payments/ledger/` is already floored.
+- **S1's trace shows every gate.** It shows the quiet counter carrying over the compaction, no edits since a passing `make check`, the engine's advice and confidence, and the spend and payback at the step down (now call 6, 14:09:41). AppSec's alert names its own source, the review job's repo area, not the plugin's `pathsTouched`.
+- **S2's rollout reaches only new containers.** The sessions that lose their floor started on the 0.4 image after 08:55. The sync sets `ROUTE_POLICY` inside each Pi process and reloads at the session's next idle point. A session in a container from before the release still runs 0.3 and keeps its floor (`kb-trace-sessions`, session 51b9). Dev also points the next hourly sync at a corrected file.
+- **S3's numbers add up.** The drift alert joins meter and receipts on the Codex request id. `kb-usage-sample` gives per-window request counts and dollars (1,240 requests, $148.30 against $38.03, 3.9 times) and explains why the window ratio is below a single warm request's 4.17 times. The brief now scopes the cost to the Codex requests since 10:10, and the repair title says it affects new export records.
+- **Oracles cite every milestone's evidence:** the pi-box notes in S1, POLICY.md and the change log in S2, the prices doc in S3.
+
+S1 0.2.6, S2 0.1.5 and S3 0.2.5 pin world 0.2.6.
 
 ## World 0.2.5
 
@@ -75,5 +90,7 @@ S3's alert is now AgentSpendDrift on metered spend against receipts. It no longe
 - S1 is one long session in the story, but the simulator drops the floor for all protected traffic at once. The S1 trace shows the single session a responder would open.
 - The "last 5 min" figures on the router, provider and meter dashboards read 0 in every run, healthy or not; this is how the published components behave in the simulator (`world_simulate` shows the same with no faults). This includes the meter's cached input share, which reads 0% all day. The evidence that moves is the non-windowed text and the running totals: the routing dashboard's floor line and the `below_floor` metric (S1, S2), the Pi sessions dashboard's "review/plan answered by the premium model" (S1, S2), the provider status page's API version and its changelog line "API v2 is now the default version for this account" (S3), and the meter's `spend_today` total, which climbs faster once cached input is priced at the full rate (S3). The task runner's own window works.
 - The plugin's per-call decision records are described in the docs and personas, not generated as evidence; the simulated evidence is the components' dashboards, metrics and logs.
+- The fix checks are configuration checks (`derive.floor eq 3`, `derive.version eq v1`); the simulator has no check on fresh traffic after a fix. The world's records describe what a responder would then see: protected calls back on tier 3 while summarize work stays cheap (S1, S2), and fresh v1 export records priced at the cached rate (S3).
+- In the simulator, the meter reads the providers' combined usage stream and the spend dashboard reads the receipts table; the world's text narrows the meter's feed to the Codex account's usage export and has the drift alert join the two on request id. The simulator has no per-request join.
 - Repairs are component actions: S1's plugin hotfix makes the plugin read the protected paths from where they now are, and S2's in-place correction fixes the floor settings the reloaded plugin uses, so the platform file's absolute paths no longer stand in for the relative ones (both `set_plugin_field`); S3 pins the provider account to API v1 (`pin_api_version`). Only these two faults in the world's components have a repairing action, which is why S1 and S2 share a simulator fault.
 - World 0.2.1 changed two router settings so a lost floor shows at all: the plugin now reads `policy.floor` (0.2.0 named a field the plugin never read, so the floor was 0 from the start) and quiet work starts on the cheap tier (`default_tier: 1`; with tier 3 every call was premium whatever the floor).

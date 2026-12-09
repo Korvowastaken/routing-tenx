@@ -1,9 +1,9 @@
 id: s3-usage-shape
-version: 0.2.4
+version: 0.2.5
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.5
+  version: 0.2.6
 summary: The Agent Spend meter's spend jumped far above the plugin's receipts for the same traffic, while the receipts
   say the prompt cache is working.
 duration_virtual_ms: 7200000
@@ -25,7 +25,7 @@ brief:
     when: '10:20'
     threshold: metered spend more than 50% above the plugin's receipts over a 10-minute window
     impact: Lucía's daily spend figure goes into the weekly Agent Spend summary for Sam Whitlock. If the meter is
-      right, every Pi session is paying full price for its prompt.
+      right, the Codex requests since 10:10 paid full price for their cached prompt.
     ask: Find out which number is right and why, and fix the cause without stopping engineers' work.
 beats:
 - id: b-page
@@ -175,7 +175,7 @@ evidence:
       component_id: platform-docs
       doc_id: kb-prices
 - id: ev-changes
-  title: Change and incident log
+  title: Change log
   kind: log
   component_id: platform-docs
   available_from:
@@ -198,7 +198,7 @@ evidence:
       doc_id: kb-usage-sample
 actions:
 - id: pin-api-v1
-  title: Pin the provider account's API version header to v1 for every client
+  title: Pin the Codex account to API v1 (new usage export records return to the v1 shape)
   component_id: model-providers
   target_kinds:
   - component

@@ -12,7 +12,7 @@ I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before w
 | S2 | The floor the image moved | Pi (an extension handing the plugin another policy file) | 0.01 |
 | S3 | The cache that vanished from the bill | Provider (usage fields in another shape) | 0.05 |
 
-All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, nothing in my setup hands the plugin a policy file other than its own. S3 rested on the one part of my pool I had not observed, the cheap tier through OpenRouter; the tuning runs have since shown Pi reading its cache counts on 197 of 204 calls.
+All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, nothing in my setup hands the plugin a policy file other than its own. S3 rested on the one part of my pool I had not observed, the cheap tier through OpenRouter; the tuning runs have since shown Pi reading its cache counts on 242 of 251 calls.
 
 ## History
 
@@ -26,18 +26,24 @@ On 9 December, after the tuning runs and before the held-out runs, I revised S1 
 
 ## What the tuning runs showed (9 December)
 
-Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of the run scripts on two other tasks; the held-out ids are published on 11 December): A, B and Best on markdownify-200, black-4952, isort-2491, loguru-1306 and httpx_auth-105, with Harbor's job output in `jobs/`, which is not committed. Seven of them are Best runs with route traces.
+The exact runs, with per-session counts, are in `research/observed/tuning-manifest.md`, generated from Harbor's job output (`jobs/`, not committed) by `research/observed/tuning_manifest.py`. It covers 19 Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of the run scripts on tasks outside the tuning set; the held-out ids are published on 11 December). Eight are Best runs with route traces. Nothing is excluded. Earlier versions of this file quoted a smaller cut of the same jobs (14 sessions; 197 of 204 and 140 of 165 cached calls); the manifest replaces those figures.
 - **No compaction anywhere.** The largest context in any call was 67,594 tokens (tune-B-isort-2491), about a seventh of the roughly 484,000 at which Pi compacts on `gpt-6.2-sol`.
-- **No protected path.** No Best trace has a non-null `floorTier`, and no `pathsTouched` contains `payments/`, `auth/`, `billing/` or `crypto/`.
-- **The shipped policy every time.** All seven `plugin_loaded` records load `/installed-agent/routed-harness/policy.yaml`.
-- **The cheap tier reports cache reads.**
-  - DeepSeek V4.1 Flash through OpenRouter reported `cacheRead > 0` on 197 of 204 calls.
-  - Of the 7 without, 5 were the first DeepSeek call of a session, with a cold cache. The other 2 were mid-session misses that I have not compared with OpenRouter's billing record.
-  - Sol on the Codex login reported cache reads on 140 of 165 calls.
+- **No protected path.** None of the 210 decisions in the 8 route traces has a non-null `floorTier`.
+- **The shipped policy every time.** All 8 `plugin_loaded` records load `/installed-agent/routed-harness/policy.yaml`.
+- **Cache reads reported on both tiers.**
+  - DeepSeek V4.1 Flash through OpenRouter: `cacheRead > 0` on 242 of 251 calls. Of the 9 without, 6 were a session's first DeepSeek call (cold cache) and 3 were mid-session misses, not yet compared with OpenRouter's generation records.
+  - Sol on the Codex login: 189 of 221 calls. Of the 32 without, 13 were a session's first call; most of the rest are the second to fourth call, while the prompt is still growing past the cached prefix.
 
 ## S1. The floor that forgot payments (0.02)
 
-**It happened if:** in a Best trace, a `compaction` record appears; some `decision` before it has a non-null `floorTier`; and some `decision` after it has `floorTier: null` and a `to.tier` ranked below that earlier `floorTier`. In other words, the task ran below its floor after a compaction.
+**It happened if:** in one Best trace (one task, one session), all of these hold:
+1. a `compaction` record C appears;
+2. the last `decision` before C has a non-null `floorTier` F, and its `features.pathsTouched` holds a path under that floor;
+3. a later `decision` D, before any further compaction, has `floorTier: null`, a `to.tier` ranked below F, and no path under any floor in its `features.pathsTouched`;
+4. the `usage` record for D's call is on that lower tier and ends normally (not an error or abort);
+5. the task's final diff (Harbor's verifier patch) still changes a file under F's floor, so the protected work was not finished before D.
+
+In other words, the same task's protected work was answered below its floor after a compaction erased the paths.
 
 **Why the mechanism is real in my plugin:**
 - `index.ts` (line 128) builds features from `request.messages`, the context Pi is about to send. `features.ts` (lines 50–60) collects `pathsTouched` only from tool calls in those messages: `read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands.
@@ -50,11 +56,18 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 - Both of these are rare, and they must happen together.
 - One other route to a cheap answer after compaction: once a task has spent its $3.00 ceiling, the ceiling rule moves it to the cheapest tier the floor allows, without the quiet-call and payback checks (`policy.ts` lines 200–207). With the floor lost, that is the cheap tier. It still needs the compaction, so the test above counts it.
 - Observed in the tuning runs: no compaction in 14 sessions (largest context 67,594 tokens), and no Best trace touched a floored path. Held-out tasks are similar SWE-rebench tasks, so I lowered this from 0.03 to 0.02. I kept it above 0.01 because the held-out set has more tasks and a few may run much longer.
+- Even after a compaction, three more gates must open before a step down: 3 quiet calls in a row, no edits since the last passing test run (`notMidFix`), and engine advice for the lower tier at confidence 0.85 or more (`policy.ts` lines 162–186). A ceiling move skips these gates but needs $3.00 spent.
 - A and B cannot show it, because they have no router.
 
 ## S2. The floor the image moved (0.01)
 
-**It happened if:** in any Best trace, a `decision` has `floorTier: null` and a `to.tier` below strong while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/`, no `compaction` record comes before it in that trace, and the last `plugin_loaded` record before it has a `policyPath` other than the shipped `policy.yaml` whose floors list does not match that path as written (so the loaded file is what lost the floor). A `plugin_loaded` record with another `policyPath` does not count on its own: a different policy file that still floors those paths is harmless. The compaction condition keeps S1 from counting here.
+**It happened if:** in any Best trace, all of these hold:
+1. a `plugin_loaded` record has a `policyPath` other than the shipped `/installed-agent/routed-harness/policy.yaml`;
+2. a later `decision` D, before any further `plugin_loaded`, has `floorTier: null` and a `to.tier` below strong;
+3. D's own `features.pathsTouched` holds a relative path that the shipped `policy.yaml` floors (`floorFor` on the shipped policy returns a tier for it), so the loaded file is what missed it;
+4. the `usage` record for D's call is on that lower tier and ends normally.
+
+A different `policyPath` alone does not count: a policy file that still floors those paths is harmless. A compaction elsewhere in the trace does not matter: S1 needs the protected path to be absent from `pathsTouched`, and this test needs it present.
 
 **Why the mechanism is real in my plugin:**
 - `src/index.ts` (line 46) loads the policy from `ROUTE_POLICY` when that variable is set, so whatever sets up the environment Pi runs in can swap the policy without touching the plugin.
@@ -62,7 +75,7 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 - A floors list that names its tier under another key would not be silent: `validatePolicy()` (`policy.ts` line 25) stops the plugin loading.
 
 **Why it is unlikely in my runs:**
-- Harbor's adapter (`harbor/pi_routed.py`) ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY`, and my run scripts do not set it either.
+- `ROUTE_POLICY` can reach Pi's process in only three ways in my runs: the task's container image, Harbor's adapter, or my run scripts. Harbor's adapter (`harbor/pi_routed.py`) ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY`; my run scripts do not set it; and the SWE-rebench task images are generic Python images that know nothing of this plugin.
 - I install no other extension, so nothing else in the container writes a policy file.
 - Observed: all seven `plugin_loaded` records from the 9 December runs load `/installed-agent/routed-harness/policy.yaml`, the shipped file, and none of those tasks touched a floored path (Harbor job output in `jobs/`, which is not committed).
 - As with S1, a task must also touch a floored path, and few SWE-rebench repositories have one.
@@ -70,16 +83,19 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 
 ## S3. The cache that vanished from the bill (0.05)
 
-**It happened if:** in any held-out A, B or Best run, my cost accounting prices cached input at the full rate because it read a usage field that did not hold the cached tokens. Concretely, for some call either Pi's session file records `cacheRead: 0` while the provider's own record for the same request (OpenRouter generation record matched by generation id, or the Codex response usage) shows cached tokens above zero, or the input cost that `scripts/summarize.mjs` or a receipt charges for a task is higher than `prices.yaml` gives for the same calls' cached and uncached tokens as Pi's session files record them, by more than rounding. Calls with no matched provider record are left out; if no held-out run keeps the provider records, the first branch is unscorable and only the second counts.
+**What S3 means in my runs.** Copperline's incident needs a second reader, an export meter, that loses the cached count while Pi keeps it. My runs have no export meter: every cost figure comes from Pi's own parse of each response. So the literal incident cannot occur in my runs, and I score the part of it that can: a provider moving cached input to a field Pi's parser does not read.
+
+**It happened if:** for some held-out call, Pi's session file records `cacheRead: 0` while the provider's own record for the same response shows cached input above zero, and the provider's payload names it in a field outside the shapes Pi reads (`input_tokens_details.cached_tokens`; `prompt_tokens_details.cached_tokens`, `prompt_cache_hit_tokens`, top-level `cached_tokens`). For OpenRouter calls the provider record is the generation record fetched by the session's `responseId` (`native_tokens_cached`); it can confirm a hit, and the raw response usage, if the held-out run saves it (redacted, keyed by `responseId`), shows the field name. Codex calls have no separate provider record, so they are unverified and left out. A call with a confirmed hit but no saved payload counts as "miss, cause unknown", not as the event. If no held-out run keeps the raw usage, S3 is unscorable and I report it as such rather than scoring it 0.
 
 **Why it is unlikely in my runs:**
+- All three numbers are my judgement of the chance of at least one such event in the held-out set (A, B and Best on the published held-out tasks), informed by the mechanism and the tuning counts, not a frequency estimate.
 - None of my cost accounting reads a provider-specific field. The plugin's receipts and traces read Pi's normalised `usage.cacheRead` (`src/index.ts`, `message_end`). Harbor's Pi agent sets `cached_tokens = cacheRead` from the session file (`research/research-harbor.md`, `pi.py:795-837`). The summariser I will write for `RESULTS.md` will read only those same fields, and I am committing to that here. So a renamed provider field can only reach my numbers through Pi's own parsing.
 - Pi parses all the known shapes. The Responses API path reads `input_tokens_details.cached_tokens` and `cache_write_tokens` (`openai-responses-shared.js`). The Chat Completions path reads `prompt_tokens_details.cached_tokens`, then DeepSeek's `prompt_cache_hit_tokens`, then a top-level `cached_tokens` (`openai-completions.js` line 1128).
-- Observed: on the Codex login, Pi reported cache reads correctly (11,008 to 11,264 tokens per call in the probe).
+- Observed: on the Codex login, Pi reported positive cache reads (11,008 to 11,264 tokens per call on the warmed calls of the 16-call probe). I did not compare these with a raw provider record, so this shows Pi reporting hits, not that every hit is reported.
 
-- Observed in the delegate smoke test committed in `research/observed/delegate-smoke-20261209.jsonl`: both DeepSeek calls through OpenRouter carried `cacheRead` (1,664 and 1,792 tokens).
-- Observed in the tuning runs: the cheap tier through OpenRouter reported cache reads on 197 of 204 DeepSeek calls, so Pi parses the shape OpenRouter returned. This was the part I had not observed when I first wrote 0.08, so I lowered it to 0.05.
+- Observed in the delegate smoke test committed in `research/observed/delegate-smoke-20261209.jsonl`: two of the three DeepSeek child calls through OpenRouter carried `cacheRead` (1,664 and 1,792 tokens); the first, with a cold cache, carried none.
+- Observed in the tuning runs: the cheap tier through OpenRouter reported cache reads on 242 of 251 DeepSeek calls (`research/observed/tuning-manifest.md`), so Pi parses the shape OpenRouter returned. This was the part I had not observed when I first wrote 0.08, so I lowered it to 0.05.
 
 **Why it is not lower:**
-- Two DeepSeek calls missed the cache in the middle of a session (tune-Best-black-4952 call 4, tune-BestD2-isort-2491 call 2). They may be ordinary best-effort misses or a different OpenRouter host; I have not checked them against OpenRouter's billing record, which is what the test needs. OpenRouter can serve DeepSeek from more than one host, and a host that names cached tokens outside Pi's three shapes would meet the test.
+- Three DeepSeek calls missed the cache in the middle of a session (manifest). A different upstream host explains a real cache miss well; it would meet the test only if OpenRouter's outward usage shape also changed, which OpenRouter normalises across hosts. That is why the number stays low, and why the test asks for the field name, not just a miss.
 - A near miss I have already seen: the Codex login never reports cache-write tokens. `cacheWrite` was 0 on all 16 probe calls, although OpenAI documents `cache_write_tokens`. That is a missing write field, not a missing read field, so it does not meet the test. It does show that a provider's usage shape can differ from its documentation.
