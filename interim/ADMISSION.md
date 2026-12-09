@@ -7,7 +7,7 @@ What Sim Hours returned for the world and each scenario, through the project's M
 | Item | Version | Hash | Saved | Admission (the project's Check) |
 |---|---|---|---|---|
 | World `software/routed-harness` | 0.2.1 | `sha256:e6f5b932…a1938` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
-| S1 `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7…c745b3` | yes | queued (job `cd5a91eb`), result pending |
+| S1 `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7…c745b3` | yes | **admitted**: all six checks passed (report `01a25ac6-592d-7245-b7c0-872a138b5464`, 9 Dec 12:27 UTC) |
 | S2 `s2-floor-from-image` | 0.1.0 | `sha256:84ab9029…fbacfb` | yes | queued (job `5ee1fb60`), result pending |
 | Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
 | S3 `s3-usage-shape` | 0.2.0 | `sha256:9819bca6…4cd507` | yes | **admitted**: all six checks passed (report `01a25a57-d9b7-71a6-a0d3-7a60159b5498`, 9 Dec 10:27 UTC) |
