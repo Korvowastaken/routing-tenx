@@ -39,7 +39,8 @@ export interface Policy {
   costCeilingPerTask: number;
   latencyTargetSeconds: number;
   floors: { paths: string[]; minTier: string }[];
-  minEngineConfidence: number;
+  // Engine advice counts only above these bars: moving down risks the task, moving up only costs money.
+  engineConfidence: { stepDown: number; stepUp: number };
   stepUp: { signalsNeeded: number; effortFirst: boolean };
   stepDown: { quietCalls: number; paybackCalls: number };
   noSwitch: { minCallsBetweenSwitches: number; maxSwitchesPerTask: number };
@@ -73,14 +74,24 @@ export interface Features {
   };
   firing: string[]; // names of signals over their thresholds
   taskText: string; // first user message, for engines that read it
+  recent: Recent; // what the agent just did, for engines that read it
+}
+
+/** The agent's latest step and what it returned, clipped. Null before the first step. */
+export interface Recent {
+  lastAction: string | null; // the tool calls (or text) of the last assistant message
+  lastResult: string | null; // the tool results that came back
+  earlierAction: string | null; // the assistant message before that
+  agentNote: string | null; // the agent's own thinking or text in its last message
 }
 
 export interface Advice {
   engine: string;
   tier: string;
   effort: Effort;
-  confidence: number; // 0..1
+  confidence: number; // 0..1, the probability of `tier`
   rationale: string;
+  tierProbs?: Record<string, number>; // probability per tier, when the engine gives one
 }
 
 /** An engine suggests; the policy decides. */

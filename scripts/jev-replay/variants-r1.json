@@ -1,0 +1,84 @@
+[
+ {
+  "name": "v3-steptype+recent",
+  "keys": [
+   "task",
+   "call_number",
+   "last_action",
+   "last_result"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. Classify the agent's NEXT step by the kind of work it needs.",
+  "criteria": {
+   "mechanical": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo.",
+   "routine": "A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "mechanical": "cheap",
+   "routine": "cheap",
+   "hard": "strong"
+  }
+ },
+ {
+  "name": "v4-binary",
+  "keys": [
+   "task",
+   "call_number",
+   "last_action",
+   "last_result"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. Classify the agent's NEXT step by the kind of work it needs.",
+  "criteria": {
+   "simple": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo. Also: A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "simple": "cheap",
+   "hard": "strong"
+  }
+ },
+ {
+  "name": "v5-more-context",
+  "keys": [
+   "task",
+   "call_number",
+   "last_action",
+   "last_result",
+   "earlier_action",
+   "agent_note"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. Classify the agent's NEXT step by the kind of work it needs.",
+  "criteria": {
+   "mechanical": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo.",
+   "routine": "A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "mechanical": "cheap",
+   "routine": "cheap",
+   "hard": "strong"
+  }
+ },
+ {
+  "name": "v6-predict-next",
+  "keys": [
+   "task",
+   "call_number",
+   "last_action",
+   "last_result",
+   "earlier_action",
+   "agent_note"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. You see the task, the agent's last action and what it returned. Predict what the agent will most likely do NEXT and classify that next step. Weigh the last action and its result more than the task text.",
+  "criteria": {
+   "mechanical": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo.",
+   "routine": "A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "mechanical": "cheap",
+   "routine": "cheap",
+   "hard": "strong"
+  }
+ }
+]

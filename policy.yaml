@@ -1,6 +1,6 @@
 # Copperline routing policy. POLICY.md explains every rule in plain words.
 # The engine only gives advice. This file decides.
-version: 0.1.0
+version: 0.2.0
 
 # Tiers, cheapest first. Each tier names one model as provider/model-id, as Pi knows it,
 # and the price-sheet entry (prices.yaml) used to estimate its cost.
@@ -30,11 +30,17 @@ floors:
   - paths: ["payments/", "auth/", "billing/", "crypto/"]
     minTier: strong
 
-# Engine advice is ignored below this confidence.
-minEngineConfidence: 0.8
+# How sure the engine must be before its advice counts. The bars differ by direction:
+# a wrong move down can fail the task, a wrong move up only costs money.
+# Set by replaying 54 saved steps through Jev (scripts/jev-replay): at these bars Jev
+# allows a move down on about 7 steps in 10 and asks for strong on the step that designs the fix.
+engineConfidence:
+  stepDown: 0.85   # probability of the cheaper tier needed to move down
+  stepUp: 0.3      # probability of a stronger tier that is enough to move up
 
 stepUp:
-  # Move up one tier when at least this many run signals are firing at once.
+  # Move up one tier when the engine asks for it (engineConfidence.stepUp), or when at
+  # least this many run signals are firing at once, whatever the engine says.
   signalsNeeded: 2
   # Before changing model, try raising effort if the model keeps its cache on effort changes.
   effortFirst: true

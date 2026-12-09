@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { makeJevEngine, tierProbsFrom } from "../src/engines/jev.ts";
+import { features, policy } from "./helpers.ts";
+
+describe("jev engine", () => {
+  it("folds step types into tiers", () => {
+    const t = tierProbsFrom({ mechanical: 0.6, routine: 0.3, hard: 0.1 }, policy);
+    expect(t.cheap).toBeCloseTo(0.9);
+    expect(t.strong).toBeCloseTo(0.1);
+  });
+  it("asks about the next step without the issue text and reports tier probabilities", async () => {
+    let sent: any;
+    const host = {
+      modelRegistry: {
+        findOfType: () => ({ id: "jev" }),
+        classify: async (_m: unknown, input: any) => {
+          sent = input;
+          return { stopReason: "stop", usage: { input: 1 },
+            answers: { step: { type: "choice", choice: "hard", probabilities: { mechanical: 0.2, routine: 0.1, hard: 0.7 } } } };
+        },
+      },
+    };
+    const used: unknown[] = [];
+    const engine = makeJevEngine(() => host, (_p, _m, u) => used.push(u));
+    const a = await engine.suggest(features({ taskText: "SECRET ISSUE TEXT",
+      recent: { lastAction: "read(x)", lastResult: "code", earlierAction: null, agentNote: null } }), policy);
+    expect(a.tier).toBe("strong");
+    expect(a.confidence).toBeCloseTo(0.7);
+    expect(a.tierProbs?.cheap).toBeCloseTo(0.3);
+    expect(JSON.stringify(sent.state)).not.toContain("SECRET");
+    expect(sent.state.last_action).toBe("read(x)");
+    expect(used).toHaveLength(1);
+  });
+  it("gives no advice when Jev is missing", async () => {
+    const engine = makeJevEngine(() => undefined);
+    expect((await engine.suggest(features(), policy)).confidence).toBe(0);
+  });
+});

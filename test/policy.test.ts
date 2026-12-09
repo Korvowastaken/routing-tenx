@@ -26,10 +26,33 @@ describe("policy", () => {
     expect(decision.switched).toBe(false);
     expect(decision.rule).toBe("low-confidence");
   });
-  it("does not step up without enough run signals", () => {
+  it("does not step up on a weak engine hint and one signal", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
-      features: features({ firing: ["failing-tests"] }), advice: advice(strong.name) });
-    expect(decision.rule).toBe("step-up-needs-signals");
+      features: features({ firing: ["failing-tests"] }), advice: advice(strong.name, 0.2) });
+    expect(decision.switched).toBe(false);
+  });
+  it("steps up when the engine gives the stronger tier at least the step-up bar", () => {
+    const bar = policy.engineConfidence.stepUp;
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features(), advice: { ...advice(cheap.name, 1 - bar), tierProbs: { cheap: 1 - bar, strong: bar } } });
+    expect(decision.rule).toBe("step-up-model");
+    expect(decision.to.tier).toBe(strong.name);
+  });
+  it("steps up on run signals even when the engine says cheap", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features({ firing: ["failing-tests", "same-file-edits"] }),
+      advice: { ...advice(cheap.name, 0.95), tierProbs: { cheap: 0.95, strong: 0.05 } } });
+    expect(decision.to.tier).toBe(strong.name);
+  });
+  it("needs the step-down bar to move down", () => {
+    const below = policy.engineConfidence.stepDown - 0.05;
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features(), advice: { ...advice(cheap.name, below), tierProbs: { cheap: below, strong: 1 - below } } });
+    expect(decision.rule).toBe("low-confidence");
+    const sure = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features(), advice: { ...advice(cheap.name, 0.95), tierProbs: { cheap: 0.95, strong: 0.05 } } });
+    expect(sure.decision.rule).toBe("step-down");
+    expect(sure.decision.to.tier).toBe(cheap.name);
   });
   it("steps up the model when signals fire and effort cannot help", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),

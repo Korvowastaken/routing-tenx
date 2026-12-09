@@ -9,6 +9,7 @@ export function features(over: Partial<Features> = {}): Features {
   return {
     callIndex: 5, prefixTokens: 40_000, newTokensEstimate: 2_000, pathsTouched: [],
     signals: { failedCommandsInRow: 0, failingTestRuns: 0, maxSameFileEdits: 0, callsWithoutProgress: 0 },
-    firing: [], taskText: "Fix the bug.", ...over,
+    firing: [], taskText: "Fix the bug.",
+    recent: { lastAction: null, lastResult: null, earlierAction: null, agentNote: null }, ...over,
   };
 }

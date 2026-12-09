@@ -37,6 +37,17 @@ describe("run signals", () => {
     expect(f.pathsTouched).toContain("src/payments/charge.py");
     expect(f.signals.callsWithoutProgress).toBe(0);
   });
+  it("keeps the last step and its result for the engine", () => {
+    n = 0;
+    const msgs: PiMessage[] = [{ role: "user", content: "Fix it" }];
+    msgs.push(...call("read", { path: "a.py" }), result("read", "c0", "def f(): pass"));
+    msgs.push(...call("bash", { command: "pytest" }), result("bash", "c1", "x".repeat(2000) + " 1 failed"));
+    const r = extractFeatures(msgs, policy).recent;
+    expect(r.lastAction).toBe('bash({"command":"pytest"})');
+    expect(r.earlierAction).toBe('read({"path":"a.py"})');
+    expect(r.lastResult!.endsWith("1 failed")).toBe(true);
+    expect(r.lastResult!.length).toBeLessThan(900);
+  });
   it("first call has no prefix", () => {
     const f = extractFeatures([{ role: "user", content: "hello" }], policy);
     expect(f.callIndex).toBe(0);

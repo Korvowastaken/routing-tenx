@@ -133,5 +133,47 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     signals,
     firing,
     taskText: firstUser ? textOf(firstUser.content) : "",
+    recent: extractRecent(messages),
+  };
+}
+
+/** Keeps the first `head` and last `tail` characters of long text. */
+export function clip(s: string, head: number, tail: number): string | null {
+  if (!s) return null;
+  if (s.length <= head + tail) return s;
+  return (head ? s.slice(0, head) : "") + "\n[...]\n" + (tail ? s.slice(-tail) : "");
+}
+
+/** The tool calls and text of an assistant message, the way a log would show them. */
+function showAction(m: PiMessage): string {
+  if (typeof m.content === "string") return m.content;
+  return (m.content ?? [])
+    .map((b) => b.type === "text" ? (b as TextBlock).text
+      : b.type === "toolCall" ? `${(b as ToolCallBlock).name}(${JSON.stringify((b as ToolCallBlock).arguments)})` : "")
+    .filter(Boolean).join("\n");
+}
+
+function agentNote(m: PiMessage): string {
+  if (typeof m.content === "string") return m.content;
+  return (m.content ?? [])
+    .map((b) => b.type === "thinking" ? String((b as any).thinking ?? "") : b.type === "text" ? (b as TextBlock).text : "")
+    .filter(Boolean).join("\n");
+}
+
+/** The last step and its results, clipped to the sizes the Jev replay was tuned with. */
+export function extractRecent(messages: PiMessage[]): Features["recent"] {
+  let last = -1, earlier = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== "assistant") continue;
+    if (last === -1) last = i;
+    else { earlier = i; break; }
+  }
+  if (last === -1) return { lastAction: null, lastResult: null, earlierAction: null, agentNote: null };
+  const results = messages.slice(last + 1).filter((m) => m.role === "toolResult").map((m) => textOf(m.content));
+  return {
+    lastAction: clip(showAction(messages[last]), 400, 0),
+    lastResult: clip(results.join("\n---\n"), 300, 500),
+    earlierAction: earlier === -1 ? null : clip(showAction(messages[earlier]), 200, 0),
+    agentNote: clip(agentNote(messages[last]), 0, 400),
   };
 }

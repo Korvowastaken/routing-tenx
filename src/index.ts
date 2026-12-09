@@ -41,7 +41,7 @@ export default function (pi: ExtensionAPI) {
   const policyPath = process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml");
   const policy = loadPolicy(policyPath);
   const prices = loadPrices(process.env.ROUTE_PRICES ?? join(ROOT, "prices.yaml"));
-  const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string } =
+  const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string; subscriptionProviders?: string[] } =
     existsSync(join(ROOT, "route.json")) ? JSON.parse(readFileSync(join(ROOT, "route.json"), "utf8")) : {};
   const traceDir = process.env.ROUTE_TRACE_DIR ?? fileCfg.traceDir ?? join(process.cwd(), "traces");
 
@@ -51,6 +51,7 @@ export default function (pi: ExtensionAPI) {
     jev: makeJevEngine(
       () => hostCtx,
       (provider, model, usage) => {
+        routerUsd += usage?.cost?.total ?? 0;
         trace?.write("engine_usage", { engine: "jev", provider, model, usage });
         // Count the router's own calls in Pi's session cost (Harbor's cost_usd leaves them out,
         // so summarize.py adds them back from the trace).
@@ -64,6 +65,9 @@ export default function (pi: ExtensionAPI) {
   let engineName = process.env.ROUTE_ENGINE ?? fileCfg.engine ?? "rules";
   let off = process.env.ROUTE_OFF !== undefined ? process.env.ROUTE_OFF === "1" : fileCfg.off === true;
   let ledger = new CacheLedger();
+  let routerUsd = 0; // what the engine's own calls cost (Jev bills per token through OpenRouter)
+  // Providers reached through a flat subscription: their tokens are priced for the estimate but not paid per token.
+  const subscription = new Set<string>(fileCfg.subscriptionProviders ?? ["openai-codex"]);
   let spentUsd = 0;
   let trace: TraceWriter | undefined;
   let lastDecision: Decision | undefined;
@@ -176,6 +180,7 @@ export default function (pi: ExtensionAPI) {
     }
     const listUsd = calls.reduce((a, c) => a + c.listUsd, 0);
     const pinnedUsd = calls.reduce((a, c) => a + c.pinnedUsd, 0);
+    const perTokenUsd = calls.filter((c) => !subscription.has(c.model.split("/")[0])).reduce((a, c) => a + c.listUsd, 0);
     return {
       policyVersion: policy.version,
       engine: engineName,
@@ -185,15 +190,16 @@ export default function (pi: ExtensionAPI) {
       byModel,
       listUsd,
       pinnedSameTokensUsd: pinnedUsd,
-      paidUsd: 0,
-      note: "List-price estimate; runs used subscription logins, so nothing was billed per token. pinnedSameTokensUsd prices the same tokens at the pinned model and ignores the cache misses that model would not have had.",
+      routerUsd,
+      paidUsd: perTokenUsd + routerUsd,
+      note: `listUsd prices every agent call at list price. paidUsd is what was billed per token: calls on ${[...subscription].join(", ")} ran on a subscription and count $0 there; the rest, plus the router's own Jev calls, are billed. pinnedSameTokensUsd prices the same tokens at the pinned model and ignores the cache misses that model would not have had.`,
     };
   }
 
   function receiptText(r: ReturnType<typeof receipt>): string {
     const lines = [
       `Route receipt (policy ${r.policyVersion}, engine ${r.engine}${r.off ? ", router OFF" : ""})`,
-      `${r.calls} calls, ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)} (paid $0, subscription)`,
+      `${r.calls} calls, ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)}, paid per token $${r.paidUsd.toFixed(4)} (router's own calls $${r.routerUsd.toFixed(4)}; ${[...subscription].join(", ")} on subscription)`,
       ...Object.entries(r.byModel).map(([m, b]) =>
         `  ${m}: ${b.calls} calls, $${b.listUsd.toFixed(4)}, cache read ${b.cacheRead}, cache write ${b.cacheWrite}, output ${b.output}`),
       `Same tokens on the pinned model ${policy.pinnedModel}: $${r.pinnedSameTokensUsd.toFixed(4)}`,

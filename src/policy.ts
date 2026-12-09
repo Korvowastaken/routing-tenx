@@ -23,6 +23,9 @@ export function validatePolicy(p: Policy): void {
   if (p.tiers.length < 2) throw new Error("policy: need at least two tiers");
   if (!names.has(p.startTier)) throw new Error(`policy: startTier "${p.startTier}" is not a tier`);
   for (const f of p.floors) if (!names.has(f.minTier)) throw new Error(`policy: floor tier "${f.minTier}" is not a tier`);
+  const c = p.engineConfidence;
+  if (!c || !(c.stepDown >= 0 && c.stepDown <= 1) || !(c.stepUp >= 0 && c.stepUp <= 1))
+    throw new Error("policy: engineConfidence needs stepDown and stepUp between 0 and 1");
 }
 
 const rank = (p: Policy, tier: string) => p.tiers.findIndex((t) => t.name === tier);
@@ -58,6 +61,21 @@ export function initialState(p: Policy): RouterState {
   return { tier: p.startTier, effort: "medium", callsSinceSwitch: 0, quietCalls: 0, switches: 0, spentUsd: 0 };
 }
 
+/** Summed probability of the tiers above (dir +1) or below (dir -1) rank `have`. Engines without
+ * per-tier probabilities count their confidence for the tier they picked and nothing else. */
+function pAround(p: Policy, a: Advice, have: number, dir: 1 | -1): number {
+  if (a.tierProbs) {
+    let sum = 0;
+    for (const [t, pr] of Object.entries(a.tierProbs)) {
+      const r = rank(p, t);
+      if (r >= 0 && (dir > 0 ? r > have : r < have)) sum += pr;
+    }
+    return sum;
+  }
+  const r = rank(p, a.tier);
+  return r >= 0 && (dir > 0 ? r > have : r < have) ? a.confidence : 0;
+}
+
 function raiseEffort(e: Effort): Effort {
   return EFFORTS[Math.min(EFFORTS.indexOf(e) + 1, EFFORTS.indexOf("high"))];
 }
@@ -85,42 +103,54 @@ export function decide(x: DecideInput): DecideOutput {
   let rule = "stay";
   let why = "Nothing calls for a change, so the model stays put and its cache stays warm.";
 
-  const trusted = advice.confidence >= p.minEngineConfidence;
   const want = rank(p, advice.tier);
   const have = rank(p, cur.name);
+  const bars = p.engineConfidence;
+  // Probability the engine gives to tiers above and below the current one.
+  const probAbove = pAround(p, advice, have, +1);
+  const probBelow = pAround(p, advice, have, -1);
   const signalsUp = f.firing.length >= p.stepUp.signalsNeeded;
+  const engineUp = probAbove >= bars.stepUp;
+  const upReason = [
+    engineUp ? `the ${advice.engine} engine gives a stronger tier ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
+    signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
+  ].filter(Boolean).join(" and ");
 
   if (first) {
-    tier = trusted && want >= 0 ? advice.tier : p.startTier;
+    const trusted = want >= 0 && (want < rank(p, p.startTier) ? advice.confidence >= bars.stepDown
+      : want > rank(p, p.startTier) ? advice.confidence >= bars.stepUp : false);
+    tier = trusted ? advice.tier : p.startTier;
     effort = trusted ? advice.effort : "medium";
     rule = trusted ? "start-engine" : "start-default";
     why = trusted
       ? `First call: the ${advice.engine} engine picked ${tier} (${advice.confidence.toFixed(2)} confidence).`
       : `First call: start on ${tier}, the policy's start tier.`;
-  } else if (!trusted) {
-    rule = "low-confidence";
-    why = `The ${advice.engine} engine's advice (${advice.tier}, ${advice.confidence.toFixed(2)}) is below the ${p.minEngineConfidence} confidence bar, so it is ignored.`;
   } else if (s.switches >= p.noSwitch.maxSwitchesPerTask) {
     rule = "no-switch-max";
     why = `Already switched ${s.switches} times on this task, the most the policy allows.`;
-  } else if (want > have) {
+  } else if ((engineUp && have < p.tiers.length - 1) || signalsUp) {
     const pr = prices.models[cur.prices];
-    if (!signalsUp) {
-      rule = "step-up-needs-signals";
-      why = `The engine wants ${advice.tier}, but only ${f.firing.length} run signal(s) fire and ${p.stepUp.signalsNeeded} are needed.`;
-    } else if (p.stepUp.effortFirst && pr.effortChangeKeepsCache && EFFORTS.indexOf(s.effort) < EFFORTS.indexOf("high")) {
+    const atTop = have === p.tiers.length - 1;
+    const target = want > have ? advice.tier : p.tiers[Math.min(have + 1, p.tiers.length - 1)].name;
+    if (p.stepUp.effortFirst && pr.effortChangeKeepsCache && EFFORTS.indexOf(s.effort) < EFFORTS.indexOf("high")) {
       effort = raiseEffort(s.effort);
       rule = "step-up-effort";
-      why = `Run signals (${f.firing.join(", ")}) fire: think harder on the same model first, which keeps the cache.`;
+      why = `Moving up is called for (${upReason}): think harder on the same model first, which keeps the cache.`;
+    } else if (atTop) {
+      rule = "stay-at-top";
+      why = `Moving up is called for (${upReason}), but this is already the strongest tier.`;
     } else if (s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches) {
       rule = "no-switch-too-soon";
-      why = `Switched only ${s.callsSinceSwitch} call(s) ago; the policy waits ${p.noSwitch.minCallsBetweenSwitches}.`;
+      why = `Moving up is called for (${upReason}), but the last switch was only ${s.callsSinceSwitch} call(s) ago; the policy waits ${p.noSwitch.minCallsBetweenSwitches}.`;
     } else {
-      tier = advice.tier;
+      tier = target;
       effort = advice.effort;
       rule = "step-up-model";
-      why = `Run signals (${f.firing.join(", ")}) still fire after raising effort: move up to ${tier}.`;
+      why = `Move up to ${tier}: ${upReason}.`;
     }
+  } else if (want < have && probBelow < bars.stepDown) {
+    rule = "low-confidence";
+    why = `The ${advice.engine} engine leans to ${advice.tier} (${probBelow.toFixed(2)}), below the ${bars.stepDown} bar for moving down, so the model stays.`;
   } else if (want < have) {
     const target = tierOf(p, advice.tier);
     const cand = estimate(target);
@@ -142,7 +172,7 @@ export function decide(x: DecideInput): DecideOutput {
       rule = "step-down";
       why = `Quiet for ${s.quietCalls} calls and the switch pays back in ${payback} call(s): move down to ${tier}.`;
     }
-  } else if (advice.effort !== s.effort) {
+  } else if (advice.effort !== s.effort && advice.confidence >= bars.stepDown) {
     effort = advice.effort;
     rule = "effort-only";
     why = `Same tier, effort ${s.effort} → ${effort} as the ${advice.engine} engine suggests.`;

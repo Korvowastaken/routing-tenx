@@ -1,0 +1,64 @@
+[
+ {
+  "name": "v10-binary-noTask",
+  "keys": [
+   "call_number",
+   "last_action",
+   "last_result",
+   "earlier_action",
+   "agent_note",
+   "call_number"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. You see the task, the agent's last action and what it returned. Predict what the agent will most likely do NEXT and classify that next step. Weigh the last action and its result more than the task text. Typical rhythm: the agent first looks around (mechanical); once it has read the relevant code but not yet changed it, the next step is deciding and writing the fix (hard); after a fix, running tests and small follow-ups are mechanical or routine; after a test run fails for a reason other than a missing tool or path, the next step is hard.",
+  "criteria": {
+   "simple": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo. Also: A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "simple": "cheap",
+   "hard": "strong"
+  }
+ },
+ {
+  "name": "v11-binary-noTask-shortTask",
+  "keys": [
+   "call_number",
+   "last_action",
+   "last_result",
+   "earlier_action",
+   "agent_note",
+   "call_number",
+   "task_short"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. You see the task, the agent's last action and what it returned. Predict what the agent will most likely do NEXT and classify that next step. Weigh the last action and its result more than the task text. Typical rhythm: the agent first looks around (mechanical); once it has read the relevant code but not yet changed it, the next step is deciding and writing the fix (hard); after a fix, running tests and small follow-ups are mechanical or routine; after a test run fails for a reason other than a missing tool or path, the next step is hard.",
+  "criteria": {
+   "simple": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo. Also: A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "simple": "cheap",
+   "hard": "strong"
+  }
+ },
+ {
+  "name": "v12-noTask-3way-lastResultFirst",
+  "keys": [
+   "last_result",
+   "last_action",
+   "agent_note",
+   "earlier_action",
+   "call_number"
+  ],
+  "instructions": "A coding agent is fixing a bug in a repository, one step at a time. You see the task, the agent's last action and what it returned. Predict what the agent will most likely do NEXT and classify that next step. Weigh the last action and its result more than the task text. Typical rhythm: the agent first looks around (mechanical); once it has read the relevant code but not yet changed it, the next step is deciding and writing the fix (hard); after a fix, running tests and small follow-ups are mechanical or routine; after a test run fails for a reason other than a missing tool or path, the next step is hard.",
+  "criteria": {
+   "mechanical": "Look-around or bookkeeping: listing files, reading or searching code, checking the environment, running a known command, or re-running tests after a change. Little judgment needed; a mistake is cheap to notice and redo.",
+   "routine": "A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
+   "hard": "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors."
+  },
+  "map": {
+   "mechanical": "cheap",
+   "routine": "cheap",
+   "hard": "strong"
+  }
+ }
+]

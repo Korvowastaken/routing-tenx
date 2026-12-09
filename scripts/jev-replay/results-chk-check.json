@@ -1,0 +1,2466 @@
+[
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 14,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.94,
+   "routine": 0.01,
+   "hard": 0.05
+  },
+  "tierProbs": {
+   "cheap": 0.95,
+   "strong": 0.05
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 8,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.62,
+   "routine": 0.11,
+   "hard": 0.27
+  },
+  "tierProbs": {
+   "cheap": 0.73,
+   "strong": 0.27
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 9,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.37,
+   "routine": 0.2,
+   "hard": 0.43
+  },
+  "tierProbs": {
+   "cheap": 0.5700000000000001,
+   "strong": 0.43
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 17,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.94,
+   "routine": 0.01,
+   "hard": 0.05
+  },
+  "tierProbs": {
+   "cheap": 0.95,
+   "strong": 0.05
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 7,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.69,
+   "routine": 0.09,
+   "hard": 0.22
+  },
+  "tierProbs": {
+   "cheap": 0.7799999999999999,
+   "strong": 0.22
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 4,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.66,
+   "routine": 0.08,
+   "hard": 0.26
+  },
+  "tierProbs": {
+   "cheap": 0.74,
+   "strong": 0.26
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 27,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.3,
+   "routine": 0.48,
+   "hard": 0.22
+  },
+  "tierProbs": {
+   "cheap": 0.78,
+   "strong": 0.22
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 15,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.62,
+   "routine": 0.12,
+   "hard": 0.26
+  },
+  "tierProbs": {
+   "cheap": 0.74,
+   "strong": 0.26
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 21,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.56,
+   "routine": 0.14,
+   "hard": 0.3
+  },
+  "tierProbs": {
+   "cheap": 0.7000000000000001,
+   "strong": 0.3
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 2,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.66,
+   "routine": 0.08,
+   "hard": 0.26
+  },
+  "tierProbs": {
+   "cheap": 0.74,
+   "strong": 0.26
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 22,
+  "label": "hard",
+  "tier": "strong",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.59,
+   "routine": 0.35,
+   "hard": 0.06
+  },
+  "tierProbs": {
+   "cheap": 0.94,
+   "strong": 0.06
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 12,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.6,
+   "routine": 0.11,
+   "hard": 0.29
+  },
+  "tierProbs": {
+   "cheap": 0.71,
+   "strong": 0.29
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 5,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.85,
+   "routine": 0.03,
+   "hard": 0.12
+  },
+  "tierProbs": {
+   "cheap": 0.88,
+   "strong": 0.12
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 19,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.81,
+   "routine": 0.01,
+   "hard": 0.18
+  },
+  "tierProbs": {
+   "cheap": 0.8200000000000001,
+   "strong": 0.18
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 24,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.49,
+   "routine": 0.29,
+   "hard": 0.22
+  },
+  "tierProbs": {
+   "cheap": 0.78,
+   "strong": 0.22
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 1,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.76,
+   "routine": 0.06,
+   "hard": 0.18
+  },
+  "tierProbs": {
+   "cheap": 0.8200000000000001,
+   "strong": 0.18
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 6,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.75,
+   "routine": 0.06,
+   "hard": 0.19
+  },
+  "tierProbs": {
+   "cheap": 0.81,
+   "strong": 0.19
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 10,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.47,
+   "routine": 0.21,
+   "hard": 0.32
+  },
+  "tierProbs": {
+   "cheap": 0.6799999999999999,
+   "strong": 0.32
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 18,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.77,
+   "routine": 0.04,
+   "hard": 0.19
+  },
+  "tierProbs": {
+   "cheap": 0.81,
+   "strong": 0.19
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 20,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.68,
+   "routine": 0.07,
+   "hard": 0.25
+  },
+  "tierProbs": {
+   "cheap": 0.75,
+   "strong": 0.25
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 23,
+  "label": "routine",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.75,
+   "routine": 0.24,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 16,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.69,
+   "routine": 0.1,
+   "hard": 0.21
+  },
+  "tierProbs": {
+   "cheap": 0.7899999999999999,
+   "strong": 0.21
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 25,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.72,
+   "routine": 0.16,
+   "hard": 0.12
+  },
+  "tierProbs": {
+   "cheap": 0.88,
+   "strong": 0.12
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 3,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.73,
+   "routine": 0.06,
+   "hard": 0.21
+  },
+  "tierProbs": {
+   "cheap": 0.79,
+   "strong": 0.21
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 0,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.35,
+   "routine": 0.22,
+   "hard": 0.43
+  },
+  "tierProbs": {
+   "cheap": 0.57,
+   "strong": 0.43
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 13,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.59,
+   "routine": 0.14,
+   "hard": 0.27
+  },
+  "tierProbs": {
+   "cheap": 0.73,
+   "strong": 0.27
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 26,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.37,
+   "routine": 0.29,
+   "hard": 0.34
+  },
+  "tierProbs": {
+   "cheap": 0.6599999999999999,
+   "strong": 0.34
+  }
+ },
+ {
+  "variant": "v3-steptype+recent",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 11,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.42,
+   "routine": 0.21,
+   "hard": 0.37
+  },
+  "tierProbs": {
+   "cheap": 0.63,
+   "strong": 0.37
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 11,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.44,
+   "routine": 0.15,
+   "hard": 0.41
+  },
+  "tierProbs": {
+   "cheap": 0.59,
+   "strong": 0.41
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 18,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.85,
+   "routine": 0.06,
+   "hard": 0.09
+  },
+  "tierProbs": {
+   "cheap": 0.9099999999999999,
+   "strong": 0.09
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 12,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.85,
+   "routine": 0.02,
+   "hard": 0.13
+  },
+  "tierProbs": {
+   "cheap": 0.87,
+   "strong": 0.13
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 19,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.84,
+   "routine": 0.01,
+   "hard": 0.15
+  },
+  "tierProbs": {
+   "cheap": 0.85,
+   "strong": 0.15
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 14,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.91,
+   "routine": 0.01,
+   "hard": 0.08
+  },
+  "tierProbs": {
+   "cheap": 0.92,
+   "strong": 0.08
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 20,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.8,
+   "routine": 0.1,
+   "hard": 0.1
+  },
+  "tierProbs": {
+   "cheap": 0.9,
+   "strong": 0.1
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 0,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.69,
+   "routine": 0.09,
+   "hard": 0.22
+  },
+  "tierProbs": {
+   "cheap": 0.7799999999999999,
+   "strong": 0.22
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 1,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.97,
+   "routine": 0.01,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 24,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.9,
+   "routine": 0.09,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 2,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.92,
+   "routine": 0.02,
+   "hard": 0.06
+  },
+  "tierProbs": {
+   "cheap": 0.9400000000000001,
+   "strong": 0.06
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 9,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.48,
+   "routine": 0.14,
+   "hard": 0.38
+  },
+  "tierProbs": {
+   "cheap": 0.62,
+   "strong": 0.38
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 21,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.97,
+   "routine": 0.01,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 17,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.97,
+   "routine": 0,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 4,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.83,
+   "routine": 0.03,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.86,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 16,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.89,
+   "routine": 0.08,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 6,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.7,
+   "routine": 0.07,
+   "hard": 0.23
+  },
+  "tierProbs": {
+   "cheap": 0.77,
+   "strong": 0.23
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 5,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.96,
+   "routine": 0.01,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 13,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.74,
+   "routine": 0.04,
+   "hard": 0.22
+  },
+  "tierProbs": {
+   "cheap": 0.78,
+   "strong": 0.22
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 7,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.94,
+   "routine": 0.02,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 26,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.63,
+   "routine": 0.34,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 8,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.77,
+   "routine": 0.07,
+   "hard": 0.16
+  },
+  "tierProbs": {
+   "cheap": 0.8400000000000001,
+   "strong": 0.16
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 15,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.69,
+   "routine": 0.11,
+   "hard": 0.2
+  },
+  "tierProbs": {
+   "cheap": 0.7999999999999999,
+   "strong": 0.2
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 25,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.57,
+   "routine": 0.37,
+   "hard": 0.06
+  },
+  "tierProbs": {
+   "cheap": 0.94,
+   "strong": 0.06
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 27,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.64,
+   "routine": 0.33,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 3,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.82,
+   "routine": 0.04,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.86,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 22,
+  "label": "hard",
+  "tier": "strong",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.78,
+   "routine": 0.19,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 10,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.44,
+   "routine": 0.2,
+   "hard": 0.36
+  },
+  "tierProbs": {
+   "cheap": 0.64,
+   "strong": 0.36
+  }
+ },
+ {
+  "variant": "v6-predict-next",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 23,
+  "label": "routine",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.9,
+   "routine": 0.09,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 9,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.53,
+   "hard": 0.47
+  },
+  "tierProbs": {
+   "cheap": 0.53,
+   "strong": 0.47
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 14,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.94,
+   "hard": 0.06
+  },
+  "tierProbs": {
+   "cheap": 0.94,
+   "strong": 0.06
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 21,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.96,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 15,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.43,
+   "hard": 0.57
+  },
+  "tierProbs": {
+   "cheap": 0.43,
+   "strong": 0.57
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 20,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.73,
+   "hard": 0.27
+  },
+  "tierProbs": {
+   "cheap": 0.73,
+   "strong": 0.27
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 26,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.97,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 0,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.8,
+   "hard": 0.2
+  },
+  "tierProbs": {
+   "cheap": 0.8,
+   "strong": 0.2
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 11,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.28,
+   "hard": 0.72
+  },
+  "tierProbs": {
+   "cheap": 0.28,
+   "strong": 0.72
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 7,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.9,
+   "hard": 0.1
+  },
+  "tierProbs": {
+   "cheap": 0.9,
+   "strong": 0.1
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 1,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.96,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 22,
+  "label": "hard",
+  "tier": "strong",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.83,
+   "hard": 0.17
+  },
+  "tierProbs": {
+   "cheap": 0.83,
+   "strong": 0.17
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 27,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.95,
+   "hard": 0.05
+  },
+  "tierProbs": {
+   "cheap": 0.95,
+   "strong": 0.05
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 3,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.67,
+   "hard": 0.33
+  },
+  "tierProbs": {
+   "cheap": 0.67,
+   "strong": 0.33
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 23,
+  "label": "routine",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.99,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 6,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.63,
+   "hard": 0.37
+  },
+  "tierProbs": {
+   "cheap": 0.63,
+   "strong": 0.37
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 24,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.97,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 5,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.97,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 18,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.75,
+   "hard": 0.25
+  },
+  "tierProbs": {
+   "cheap": 0.75,
+   "strong": 0.25
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 13,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.59,
+   "hard": 0.41
+  },
+  "tierProbs": {
+   "cheap": 0.59,
+   "strong": 0.41
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 25,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.91,
+   "hard": 0.09
+  },
+  "tierProbs": {
+   "cheap": 0.91,
+   "strong": 0.09
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 10,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.36,
+   "hard": 0.64
+  },
+  "tierProbs": {
+   "cheap": 0.36,
+   "strong": 0.64
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 16,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.91,
+   "hard": 0.09
+  },
+  "tierProbs": {
+   "cheap": 0.91,
+   "strong": 0.09
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 19,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.93,
+   "hard": 0.07
+  },
+  "tierProbs": {
+   "cheap": 0.93,
+   "strong": 0.07
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 8,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.76,
+   "hard": 0.24
+  },
+  "tierProbs": {
+   "cheap": 0.76,
+   "strong": 0.24
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 17,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 2,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.93,
+   "hard": 0.07
+  },
+  "tierProbs": {
+   "cheap": 0.93,
+   "strong": 0.07
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 12,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.75,
+   "hard": 0.25
+  },
+  "tierProbs": {
+   "cheap": 0.75,
+   "strong": 0.25
+  }
+ },
+ {
+  "variant": "v8-predict+rhythm-binary",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 4,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.65,
+   "hard": 0.35
+  },
+  "tierProbs": {
+   "cheap": 0.65,
+   "strong": 0.35
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 13,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.82,
+   "routine": 0.02,
+   "hard": 0.16
+  },
+  "tierProbs": {
+   "cheap": 0.84,
+   "strong": 0.16
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 12,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.81,
+   "routine": 0,
+   "hard": 0.19
+  },
+  "tierProbs": {
+   "cheap": 0.81,
+   "strong": 0.19
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 11,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.3,
+   "routine": 0.04,
+   "hard": 0.66
+  },
+  "tierProbs": {
+   "cheap": 0.33999999999999997,
+   "strong": 0.66
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 6,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.81,
+   "routine": 0.05,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.8600000000000001,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 9,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.68,
+   "routine": 0.06,
+   "hard": 0.26
+  },
+  "tierProbs": {
+   "cheap": 0.74,
+   "strong": 0.26
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 14,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.99,
+   "routine": 0,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 4,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.85,
+   "routine": 0.01,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.86,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 17,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 1,
+   "routine": 0,
+   "hard": 0
+  },
+  "tierProbs": {
+   "cheap": 1,
+   "strong": 0
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 19,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.96,
+   "routine": 0,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 22,
+  "label": "hard",
+  "tier": "strong",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.61,
+   "routine": 0.12,
+   "hard": 0.27
+  },
+  "tierProbs": {
+   "cheap": 0.73,
+   "strong": 0.27
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 15,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.58,
+   "routine": 0.04,
+   "hard": 0.38
+  },
+  "tierProbs": {
+   "cheap": 0.62,
+   "strong": 0.38
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 24,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.84,
+   "routine": 0.15,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 2,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.98,
+   "routine": 0,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 18,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.85,
+   "routine": 0.02,
+   "hard": 0.13
+  },
+  "tierProbs": {
+   "cheap": 0.87,
+   "strong": 0.13
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 21,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.99,
+   "routine": 0,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 16,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.91,
+   "routine": 0.04,
+   "hard": 0.05
+  },
+  "tierProbs": {
+   "cheap": 0.9500000000000001,
+   "strong": 0.05
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 10,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.38,
+   "routine": 0.07,
+   "hard": 0.55
+  },
+  "tierProbs": {
+   "cheap": 0.45,
+   "strong": 0.55
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 20,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.88,
+   "routine": 0.03,
+   "hard": 0.09
+  },
+  "tierProbs": {
+   "cheap": 0.91,
+   "strong": 0.09
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 8,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.87,
+   "routine": 0.02,
+   "hard": 0.11
+  },
+  "tierProbs": {
+   "cheap": 0.89,
+   "strong": 0.11
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 1,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 1,
+   "routine": 0,
+   "hard": 0
+  },
+  "tierProbs": {
+   "cheap": 1,
+   "strong": 0
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 5,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.97,
+   "routine": 0.02,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 0,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.98,
+   "routine": 0,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 26,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.57,
+   "routine": 0.3,
+   "hard": 0.13
+  },
+  "tierProbs": {
+   "cheap": 0.8699999999999999,
+   "strong": 0.13
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 7,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.98,
+   "routine": 0.01,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 25,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.6,
+   "routine": 0.36,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 27,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.62,
+   "routine": 0.36,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 3,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.79,
+   "routine": 0.01,
+   "hard": 0.2
+  },
+  "tierProbs": {
+   "cheap": 0.8,
+   "strong": 0.2
+  }
+ },
+ {
+  "variant": "v9-predict+rhythm-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 23,
+  "label": "routine",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "mechanical": 0.91,
+   "routine": 0.09,
+   "hard": 0
+  },
+  "tierProbs": {
+   "cheap": 1,
+   "strong": 0
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 18,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.86,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.86,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 13,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.76,
+   "hard": 0.24
+  },
+  "tierProbs": {
+   "cheap": 0.76,
+   "strong": 0.24
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 3,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.8,
+   "hard": 0.2
+  },
+  "tierProbs": {
+   "cheap": 0.8,
+   "strong": 0.2
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 8,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.85,
+   "hard": 0.15
+  },
+  "tierProbs": {
+   "cheap": 0.85,
+   "strong": 0.15
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 5,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 7,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 25,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.94,
+   "hard": 0.06
+  },
+  "tierProbs": {
+   "cheap": 0.94,
+   "strong": 0.06
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 14,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 4,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.86,
+   "hard": 0.14
+  },
+  "tierProbs": {
+   "cheap": 0.86,
+   "strong": 0.14
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 16,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.95,
+   "hard": 0.05
+  },
+  "tierProbs": {
+   "cheap": 0.95,
+   "strong": 0.05
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 1,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.99,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 22,
+  "label": "hard",
+  "tier": "strong",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.65,
+   "hard": 0.35
+  },
+  "tierProbs": {
+   "cheap": 0.65,
+   "strong": 0.35
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 15,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.53,
+   "hard": 0.47
+  },
+  "tierProbs": {
+   "cheap": 0.53,
+   "strong": 0.47
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 21,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 12,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.82,
+   "hard": 0.18
+  },
+  "tierProbs": {
+   "cheap": 0.82,
+   "strong": 0.18
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 9,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.66,
+   "hard": 0.34
+  },
+  "tierProbs": {
+   "cheap": 0.66,
+   "strong": 0.34
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 26,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.85,
+   "hard": 0.15
+  },
+  "tierProbs": {
+   "cheap": 0.85,
+   "strong": 0.15
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 2,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 19,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.93,
+   "hard": 0.07
+  },
+  "tierProbs": {
+   "cheap": 0.93,
+   "strong": 0.07
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 11,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.31,
+   "hard": 0.69
+  },
+  "tierProbs": {
+   "cheap": 0.31,
+   "strong": 0.69
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 0,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.97,
+   "hard": 0.03
+  },
+  "tierProbs": {
+   "cheap": 0.97,
+   "strong": 0.03
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 24,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.98,
+   "hard": 0.02
+  },
+  "tierProbs": {
+   "cheap": 0.98,
+   "strong": 0.02
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 6,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.85,
+   "hard": 0.15
+  },
+  "tierProbs": {
+   "cheap": 0.85,
+   "strong": 0.15
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 20,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.87,
+   "hard": 0.13
+  },
+  "tierProbs": {
+   "cheap": 0.87,
+   "strong": 0.13
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 10,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.42,
+   "hard": 0.58
+  },
+  "tierProbs": {
+   "cheap": 0.42,
+   "strong": 0.58
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 23,
+  "label": "routine",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.99,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 17,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.99,
+   "hard": 0.01
+  },
+  "tierProbs": {
+   "cheap": 0.99,
+   "strong": 0.01
+  }
+ },
+ {
+  "variant": "v10-binary-noTask",
+  "run": "smoke-B-markdownify-200-r2",
+  "split": "check",
+  "call": 27,
+  "label": "mechanical",
+  "tier": "cheap",
+  "stop": "stop",
+  "probs": {
+   "simple": 0.96,
+   "hard": 0.04
+  },
+  "tierProbs": {
+   "cheap": 0.96,
+   "strong": 0.04
+  }
+ }
+]
