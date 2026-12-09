@@ -1,9 +1,9 @@
 id: s2-floor-from-image
-version: 0.1.2
+version: 0.1.3
 title: The floor the image moved
 world:
   id: software/routed-harness
-  version: 0.2.3
+  version: 0.2.4
 summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
   nobody changed policy.yaml or the plugin.
 duration_virtual_ms: 7200000
@@ -100,8 +100,8 @@ personas:
       it and reloaded extensions in every running Pi session, so the routing plugin now reads that file instead
       of its own policy.yaml.'
   - id: f-202
-    text: The platform policy file uses the platform schema, where a path's minimum tier is called min_tier. The
-      floors themselves are the same.
+    text: The platform policy file is a valid policy with the same tiers and floors, but it writes the floor paths
+      as absolute workspace paths (/workspace/copperline/payments/ and so on).
   - id: f-203
     text: Rolling back the image only affects containers started afterwards; running containers keep the synced
       file. Restarting containers would end everyone's Pi sessions.
@@ -120,9 +120,10 @@ personas:
     - schema
     - field
     - floor
-    - min_tier
+    - paths
     - policy
     - file
+    - format
   - fact_id: f-203
     when_asked_about:
     - rollback
@@ -149,11 +150,11 @@ personas:
   - f-302
   facts:
   - id: f-301
-    text: The plugin reads the floor from one field of whatever policy file it is given, the field named floor.
-      If that field is missing it applies no floor at all.
+    text: The plugin compares the floor paths in its policy with the paths the agent has touched, exactly as written.
+      If none match, it applies no floor and logs floorTier null; nothing errors.
   - id: f-302
-    text: Which field the plugin reads is a setting I can change in place, no release needed. Rolling the plugin
-      back to 0.0.9 would drop floors entirely.
+    text: I can correct the floor settings the running plugin uses and reload it in place, no release needed. Rolling
+      the plugin back to 0.0.9 would drop floors entirely.
   disclosure:
   - fact_id: f-301
     when_asked_about:
@@ -163,6 +164,8 @@ personas:
     - floor
     - missing
     - policy
+    - paths
+    - match
   - fact_id: f-302
     when_asked_about:
     - setting
@@ -258,7 +261,7 @@ evidence:
       doc_id: kb-trace-sessions
 actions:
 - id: read-min-tier
-  title: Apply Dev's in-place setting change to the field the plugin reads its floor from (no release)
+  title: Apply Dev's in-place correction to the plugin's floor settings and reload (no release)
   component_id: routed-harness
   target_kinds:
   - component

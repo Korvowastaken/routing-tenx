@@ -23,8 +23,9 @@ answer_key:
     - ev-routing
     - ev-policy
   - id: m-3
-    description: The new pi-box image's copperline-context 0.4 hands the plugin a policy file that stores the floor
-      under another field name, so the plugin finds no floor
+    description: The new pi-box image's copperline-context 0.4 reloads the plugin with a platform policy file whose
+      floor paths are absolute, so they never match the relative paths the agent touches and the plugin finds no
+      floor
     evidence_ids:
     - ev-trace
     - ev-pibox

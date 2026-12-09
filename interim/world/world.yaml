@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.3
+version: 0.2.4
 domain: software
 title: Copperline agent platform
 components:
@@ -307,8 +307,8 @@ components:
       - 'deepseek-v4.1-flash (DeepSeek direct, peak): $0.30 input, $0.006 cache read, $1.20 output per million tokens.'
       - A prompt cache only matches an identical prefix; anything that changes near the top of the prompt makes every later
         token a miss (OpenAI prompt caching guide).
-      - Codex backend usage arrives in the Responses shape (input_tokens, output_tokens, cached input under input_tokens_details);
-        OpenRouter's in the Chat Completions shape (prompt_tokens, completion_tokens, cached_tokens).
+      - Codex backend usage arrives in the Responses shape (input_tokens, output_tokens, cached input under input_tokens_details.cached_tokens);
+        OpenRouter's in the Chat Completions shape (prompt_tokens, completion_tokens, cached input under prompt_tokens_details.cached_tokens).
       - 'Sources: OpenAI prompt caching guide (exact-prefix matching, cached-input price), Anthropic prompt caching docs (read
         0.1x, write 1.25x for 5 minutes or 2x for 1 hour), DeepSeek pricing and KV cache guide (prompt_cache_hit_tokens),
         OpenRouter usage accounting (prompt_tokens_details.cached_tokens, usage.cost). All checked 2026-12-07.'
@@ -376,14 +376,17 @@ components:
       - ledger
       - session
       lines:
+      - Call numbers are the plugin's callIndex, counted from the assistant messages still in Pi's context; a compaction resets
+        them.
       - '13:58:41 decision call 212: rule stay, to strong (gpt-6.2-sol, medium), floorTier strong, features.pathsTouched [payments/ledger/reconcile.py,
         payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], why: The agent touched a protected path (payments/ledger/reconcile.py,
         ...): strong is the lowest tier allowed.'
-      - '14:00:07 compaction: reason threshold, note: cache ledger cleared.'
-      - '14:03:55 decision call 213: rule stay, to strong, floorTier null, features.pathsTouched [], quiet calls 1.'
-      - '14:06:12 decision call 215: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
+      - '14:00:07 compaction: reason threshold, note: cache ledger cleared. Kept context: the summary message plus the last
+        turns (about 20k tokens), none of which call a tool on a payments/ path.'
+      - '14:03:55 decision call 4: rule stay, to strong, floorTier null, features.pathsTouched [], quiet calls 1.'
+      - '14:09:41 decision call 7: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
         [], why: Quiet for 3 calls and the switch pays back in 2 call(s): move down to cheap.'
-      - '14:10:30 decision call 218: rule stay, to cheap, floorTier null, features.pathsTouched [].'
+      - '14:10:02 FloorBreach alert: review step on payments/ledger/ answered by deepseek-v4.1-flash.'
       - The session's last 20 edits before 14:00 were all under payments/ledger/. The summary message written at 14:00:07
         lists them under <modified-files>.
     - id: kb-trace-sessions
@@ -399,15 +402,17 @@ components:
       - sessions
       - reload
       lines:
-      - '08:41:12 session 3f1c (billing) plugin_loaded: reason startup, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml,
-        policyVersion 0.1.0.'
-      - '09:20:04 session 3f1c (billing) plugin_loaded: reason reload, policyPath /home/dev/.copperline/platform/policy.yaml,
-        policyVersion platform-2026.12.'
-      - '09:20:05 session 8a20 (auth) plugin_loaded: reason reload, policyPath /home/dev/.copperline/platform/policy.yaml,
-        policyVersion platform-2026.12.'
-      - '09:27:40 session 8a20 (auth) decision call 41: rule step-down, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
+      - 'Pi session log, session 3f1c (billing): session_start reason startup at 08:41:12, reason reload at 09:20:04. Session
+        8a20 (auth): reason reload at 09:20:05.'
+      - '08:41:12 routelog 3f1c plugin_loaded: policyVersion 0.1.0, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml.'
+      - '09:20:04 routelog 3f1c plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
+      - '09:20:05 routelog 8a20 plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
+      - 'Shipped policy.yaml floors: paths [payments/, auth/, billing/, crypto/], minTier strong.'
+      - 'Platform policy file floors: paths [/workspace/copperline/payments/, /workspace/copperline/auth/, /workspace/copperline/billing/,
+        /workspace/copperline/crypto/], minTier strong.'
+      - '09:27:40 routelog 8a20 decision call 41: rule step-down, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
         auth/session/refresh.py].'
-      - '09:31:02 session 3f1c (billing) decision call 77: rule stay, to cheap, floorTier null, features.pathsTouched [billing/invoices/proration.py].'
+      - '09:31:02 routelog 3f1c decision call 77: rule stay, to cheap, floorTier null, features.pathsTouched [billing/invoices/proration.py].'
     - id: kb-usage-sample
       title: One request followed through usage records (Wed 9 Dec, 10:32)
       kind: note
@@ -421,15 +426,16 @@ components:
       - cached
       - fields
       lines:
-      - Request 01a25b0c from session 77d2 on gpt-6.2-sol, 10:32:18.
-      - 'Provider usage export record (the account''s default became API v2 at 10:10): input_tokens 60000, input_tokens_details.cached_tokens
-        54000, output_tokens 1500. The record has no top-level cached_tokens field.'
+      - Request 01a25b0c from session 77d2 on gpt-6.2-sol through the Codex backend, 10:32:18.
+      - 'Codex account usage export record (the account default became API v2 at 10:10): input_tokens 60000, input_tokens_details.cached_tokens
+        54000, output_tokens 1500. The v2 record has no top-level cached_tokens field.'
       - 'Pi usage line in routelog, read from the response itself: input 6000, cacheRead 54000, output 1500.'
       - 'Plugin receipt for session 77d2 so far: 90% of prompt tokens read from cache.'
-      - 'Agent Spend meter, which reads the usage export: cached_tokens not present, read as 0; all 60000 input tokens priced
-        at the full input rate.'
-      - 'The same request type at 09:55, while the account was on API v1: the export record carried a top-level cached_tokens
-        54000, and the meter priced those tokens at the cached rate.'
+      - 'Agent Spend meter, which reads the Codex account usage export: cached_tokens not present, read as 0; all 60000 input
+        tokens priced at the full input rate.'
+      - 'Same request type at 09:55, under the v1 export: the record carried a top-level cached_tokens 54000, and the meter
+        priced those tokens at the cached rate. Metered spend for the 10:00-10:10 window matched the plugin''s receipts within
+        2%; for 10:10-10:20 it was 3.9 times the receipts.'
     ports:
     - id: out
       direction: out

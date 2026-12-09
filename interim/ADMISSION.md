@@ -6,13 +6,13 @@ What Sim Hours returned for the world and each scenario, through the project's M
 
 | Item | Version | Hash | Saved | Admission (the project's Check) |
 |---|---|---|---|---|
-| World `software/routed-harness` | 0.2.3 | `sha256:9b50d0a9…95f0fa` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
-| S1 `s1-floor-after-compaction` | 0.2.3 | `sha256:722f99b4…f5fd60` | yes | **admitted**: all six checks passed (report `01a25b70-9b4d-7318-96b8-ce734636091e`, 9 Dec 15:33 UTC) |
-| S2 `s2-floor-from-image` | 0.1.2 | `sha256:307fc3e0…8163f4` | yes | **admitted**: all six checks passed (report `01a25b72-0c1b-7503-a2f6-e9856a5e7594`, 9 Dec 15:35 UTC) |
-| S3 `s3-usage-shape` | 0.2.2 | `sha256:a7afca7e…9fda11` | yes | **admitted**: all six checks passed (report `01a25b73-a9d0-75e1-9c37-d998ccd14c97`, 9 Dec 15:37 UTC) |
+| World `software/routed-harness` | 0.2.4 | `sha256:b7a7c7a4…01927d` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
+| S1 `s1-floor-after-compaction` | 0.2.4 | `sha256:ef73caf0…bd89c0` | yes | **admitted**: all six checks passed (report `01a25b7a-d2d5-7124-a3ee-8163fce62ac7`, 9 Dec 15:45 UTC) |
+| S2 `s2-floor-from-image` | 0.1.3 | `sha256:b73dc878…124734` | yes | **admitted**: all six checks passed (report `01a25b7c-f699-73c6-af43-26d34da443f7`, 9 Dec 15:47 UTC) |
+| S3 `s3-usage-shape` | 0.2.3 | `sha256:fdd05b1a…767656` | yes | **admitted**: all six checks passed (report `01a25b7e-58a5-7122-9875-62d5706d9807`, 9 Dec 15:48 UTC) |
 | Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
 
-Earlier admitted versions: on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
+Earlier admitted versions: on world 0.2.3, S1 0.2.3 (15:33), S2 0.1.2 (15:35) and S3 0.2.2 (15:37); on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
 - S3 0.2.0, admitted 10:27 UTC;
 - S1 0.2.1, admitted 12:27 UTC;
 - S2 0.1.0, admitted 13:10 UTC.

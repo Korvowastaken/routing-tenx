@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.3
+version: 0.2.4
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.3
+  version: 0.2.4
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -230,7 +230,7 @@ evidence:
       doc_id: kb-trace-ledger
 actions:
 - id: hotfix-plugin
-  title: Ship plugin hotfix 0.1.1 (Dev's prepared fix to how the plugin finds protected paths)
+  title: Ship plugin hotfix 0.1.1 (Dev's prepared fix)
   component_id: routed-harness
   target_kinds:
   - component

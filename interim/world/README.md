@@ -4,10 +4,10 @@ The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) o
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.3 | `sha256:9b50d0a9981ed7f7541aabf8b5c34c5e2d6298d12d1a530ec778f26f3595f0fa` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.3 | `sha256:722f99b4f7302792c8a441768136fd50cb977d8cd6a38ff6b3d1d164f3f5fd60` |
-| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.2 | `sha256:307fc3e0b430bb5867330cdd8069878319bbd77c81a56a89dd84b08db48163f4` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.2 | `sha256:a7afca7ed88a5a9ae347c85e6b39e87a02139a8dc0d234724a14f437b19fda11` |
+| World | `software/routed-harness` | 0.2.4 | `sha256:b7a7c7a46d79f672f4cafa34d03a3d26fe58d09444537b2a5f3084b1cd01927d` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.4 | `sha256:ef73caf035d07e127ba624f110afcc834b39dd4faec4da9ce6b0cbfefcbd89c0` |
+| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.3 | `sha256:b73dc878e6a628d69e930d7e2b14d0e0c15397f1319187cbb32dd7fd8c124734` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.3 | `sha256:fdd05b1a0e2679166dfc54e2c521187aa0cebe41c6ca40a7c134e852d2767656` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
 
@@ -23,11 +23,18 @@ World 0.2.2 puts the sources inside the world, so a responder (or a grader that 
 
 S1 0.2.2, S2 0.1.1 and S3 0.2.1 pin world 0.2.2 and add the log as evidence and decoy. S3's Dev now says the image shipped "yesterday morning", to match the log.
 
+## World 0.2.4
+
+World 0.2.4 corrects three things a reviewer found:
+- **S2:** the platform policy is now valid. A renamed tier key would fail `validatePolicy`, so its floor paths are absolute instead, and the trace shows both floors lists.
+- **S1:** the trace's call numbers reset after the compaction, as the plugin's `callIndex` does. The step down and the alert now line up with 14:10.
+- **S3:** the usage sample stays on one feed, the Codex account's usage export. OpenRouter's cached field is named correctly (`prompt_tokens_details.cached_tokens`).
+
 ## World 0.2.3
 
 World 0.2.3 adds the records a responder would open next, one per incident:
 - **`kb-trace-ledger` (S1):** Priya's session in routelog. Before 14:00 the decision lines carry `floorTier strong` and `payments/ledger/` paths; then comes the `compaction` record; afterwards `floorTier null`, empty `pathsTouched`, and a `step-down` to cheap.
-- **`kb-trace-sessions` (S2):** `plugin_loaded` lines from an auth and a billing session. At 08:41 the policy path is the shipped `policy.yaml`. At 09:20 there is a `reason reload` with the platform policy file, followed by decisions with `floorTier null` on `auth/` and `billing/` paths.
+- **`kb-trace-sessions` (S2):** Pi's session log shows a `reload` at 09:20, and routelog's `plugin_loaded` lines show the policy path changing from the shipped `policy.yaml` to the platform file. Both floors lists follow (relative paths in the shipped file, absolute in the platform file), then decisions with `floorTier null` on `auth/` and `billing/` paths.
 - **`kb-usage-sample` (S3):** one request followed through the provider's usage export (v2 shape, no top-level `cached_tokens`), Pi's `cacheRead` (54,000 tokens), the plugin receipt (90% cached), and the meter's record (cached read as 0, all input at the full rate). It is compared with the same request type under v1.
 
 The pi-box notes now describe the settings sync, including its extension reload. S1 0.2.3, S2 0.1.2 and S3 0.2.2 pin world 0.2.3, cite these records in their milestones, and use neutral repair titles.
@@ -50,7 +57,7 @@ S3's alert is now AgentSpendDrift on metered spend against receipts. It no longe
 
 - Sim Hours can only plant the faults its published components declare, so each scenario uses the nearest declared fault and says so in `../SOURCES.md` ("Sim fault"):
   - S1 uses `policy_field_renamed`: in the plugin the input the floor is computed from (`pathsTouched`, rebuilt from the compacted context) stops holding the protected paths, so the plugin applies floor 0. The simulator models this as the field the plugin reads no longer holding the floor; its dashboard says `plugin reads policy.floor`, and the hotfix's audit line names the simulator's field (`min_tier`), not the summary's file lists.
-  - S2 uses `policy_field_renamed` too, for a different cause: the pi-box image's `copperline-context` 0.4 extension points the plugin (through `ROUTE_POLICY`) at a policy file in another schema. In the simulator the floor sits under `min_tier` and the plugin reads `floor`. In the real plugin a missing `minTier` key fails loudly at load, so the silent version is a floors list whose paths are written in another shape (see `../SOURCES.md`).
+  - S2 uses `policy_field_renamed` too, for a different cause. The pi-box image's `copperline-context` 0.4 extension points the plugin (through `ROUTE_POLICY`, then a reload) at a valid platform policy file whose floor paths are absolute. The plugin matches them as written against relative touched paths and finds no floor. The simulator shows the same loss as the router's field rename, and its repair as the router's field setting (see `../SOURCES.md`).
   - S3 uses `usage_fields_renamed`: the provider's usage moves to the other field names (`cache_read_tokens` vs `cached_tokens`), and the meter reads only one.
 - The world's docs (`kb-policy`) describe policy 0.1.0, the version in use when the world and S1 and S3 were written on 8 December. The plugin at the `interim` tag carries policy 0.3.0: separate engine bars of 0.85 down and 0.3 up instead of one 0.8 bar, the `notMidFix` rule, and a `delegate` tool. The floors, tiers, prices and switching limits the scenarios rely on are the same in both.
 - Traffic is uniform (8 processes, 4 calls a minute each); real Pi sessions are bursty and long.

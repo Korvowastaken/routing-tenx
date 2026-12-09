@@ -1,6 +1,6 @@
 # Predictions
 
-For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own runs this week: the tuning runs and the held-out runs of configurations A, B and Best, on the plugin as it stands at the `interim` tag (routed-harness 0.1.0 with policy 0.3.0, Pi 1.8.0, Harbor 0.28.0 with the `pi_routed:PiRouted` adapter, engine `jev` for Best and `rules` as its fallback). S1 and S3 were written against policy 0.1.0; see History for what changed since and why it leaves them as they are.
+For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own held-out runs this week (configurations A, B and Best; the tuning runs are evidence for the numbers, so they are not scored), on the plugin as it stands at the `interim` tag (routed-harness 0.1.0 with policy 0.3.0, Pi 1.8.0, Harbor 0.28.0 with the `pi_routed:PiRouted` adapter, engine `jev` for Best and `rules` as its fallback). S1 and S3 were written against policy 0.1.0; see History for what changed since and why it leaves them as they are.
 
 I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before writing them, the only Pi runs I had done were two container smoke checks (one Codex call and one Jev classification) and a 16-call cache probe on the Codex login (`research/observed/`). None of those runs was a task run.
 
@@ -66,11 +66,11 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 - I install no other extension, so nothing else in the container writes a policy file.
 - Observed: all seven `plugin_loaded` records from the 9 December runs load `/installed-agent/routed-harness/policy.yaml`, the shipped file, and none of those tasks touched a floored path (Harbor job output in `jobs/`, which is not committed).
 - As with S1, a task must also touch a floored path, and few SWE-rebench repositories have one.
-- The remaining 0.01 covers a mistake of my own between now and the runs, such as a `ROUTE_POLICY` left in a shell, and the test's second branch catching a path-shape miss that I have not foreseen.
+- The remaining 0.01 covers a mistake of my own between now and the runs, such as a `ROUTE_POLICY` left in a shell and a path-shape miss in a policy file that I have not foreseen.
 
 ## S3. The cache that vanished from the bill (0.05)
 
-**It happened if:** in any A, B or Best run, there is a call where Pi's session file records `cacheRead: 0` and the provider's own record for the same request shows cached tokens or a cache discount above zero. The provider record is OpenRouter's generation record or activity export, matched by generation id, or the Codex backend's usage for that response. A call with no matched provider record cannot be scored either way and is left out. In A and B this is a Pi or provider failure that only my accounting would inherit; in Best it is the same failure on routed calls.
+**It happened if:** in any held-out A, B or Best run, my cost accounting prices cached input at the full rate because it read a usage field that did not hold the cached tokens. Concretely, for some call either Pi's session file records `cacheRead: 0` while the provider's own record for the same request (OpenRouter generation record matched by generation id, or the Codex response usage) shows cached tokens above zero, or `scripts/summarize.mjs` or a receipt shows a task's cache-hit share at 0% while the Pi session files for the same calls show `cacheRead` above zero. Calls with no matched provider record are left out; if no held-out run keeps the provider records, the first branch is unscorable and only the second counts.
 
 **Why it is unlikely in my runs:**
 - None of my cost accounting reads a provider-specific field. The plugin's receipts and traces read Pi's normalised `usage.cacheRead` (`src/index.ts`, `message_end`). Harbor's Pi agent sets `cached_tokens = cacheRead` from the session file (`research/research-harbor.md`, `pi.py:795-837`). The summariser I will write for `RESULTS.md` will read only those same fields, and I am committing to that here. So a renamed provider field can only reach my numbers through Pi's own parsing.

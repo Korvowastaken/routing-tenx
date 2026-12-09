@@ -58,9 +58,9 @@ oracle_trajectory:
     finding_id: finding-1
     component_id: model-providers
     mechanism: usage_fields_renamed
-    summary: At about minute 30 the provider began answering in API v2, which names cached input cache_read_tokens.
-      The Agent Spend meter reads only cached_tokens, so it prices cached input at the full rate and reports 0%
-      cache hits. The cache itself is fine.
+    summary: At 10:10 the Codex account default moved to API v2, whose usage export no longer has a top-level cached_tokens
+      field. The Agent Spend meter reads only that field, so it prices cached input at the full rate and its spend
+      runs about four times the receipts. Pi and the receipts still see the cache reads; the cache itself is fine.
 - tool: set_confidence
   args:
     finding_id: finding-1

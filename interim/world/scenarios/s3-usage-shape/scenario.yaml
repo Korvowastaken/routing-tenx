@@ -1,11 +1,11 @@
 id: s3-usage-shape
-version: 0.2.2
+version: 0.2.3
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.3
-summary: The Agent Spend meter says Copperline's agents stopped hitting the prompt cache and are running far over
-  budget, while the plugin's own receipts say the cache is fine.
+  version: 0.2.4
+summary: The Agent Spend meter's spend jumped far above the plugin's receipts for the same traffic, while the receipts
+  say the prompt cache is working.
 duration_virtual_ms: 7200000
 seed_policy:
   fixed: 42
@@ -54,8 +54,8 @@ personas:
   - f-102
   facts:
   - id: f-101
-    text: The Agent Spend meter reads cached input from the usage field cached_tokens. I set it up against OpenRouter's
-      usage records, which use that name.
+    text: The Agent Spend meter reads cached input from the top-level field cached_tokens in the Codex account's
+      usage export. That is where the export put it when I set the meter up.
   - id: f-102
     text: Nobody has changed the meter or its config this month.
   disclosure:
