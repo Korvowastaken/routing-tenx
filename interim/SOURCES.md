@@ -14,15 +14,15 @@ Sim fault: `routed-harness.policy_field_renamed`. In the simulation, the field t
 
 | Mechanism | Where | Kind |
 |---|---|---|
-| The plugin builds its features from `request.messages`, the context Pi is about to send | Plugin source, `src/index.ts` line 114 | Source |
-| `pathsTouched` comes only from tool-call arguments (`read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands) | Plugin source, `src/features.ts` lines 47–56 | Source |
-| The floor is recomputed from `pathsTouched` on every call and is not kept in the router state, which holds tier, effort and counters only | Plugin source, `src/policy.ts` lines 32 (`floorFor`) and 81; `src/types.ts` line 117 (`RouterState`) | Source |
+| The plugin builds its features from `request.messages`, the context Pi is about to send | Plugin source, `src/index.ts` line 128 | Source |
+| `pathsTouched` comes only from tool-call arguments (`read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands) | Plugin source, `src/features.ts` lines 50–60 | Source |
+| The floor is recomputed from `pathsTouched` on every call and is not kept in the router state, which holds tier, effort and counters only | Plugin source, `src/policy.ts` lines 37 (`floorFor`) and 107; `src/types.ts` line 141 (`RouterState`) | Source |
 | After a compaction, the model sees the system prompt, the summary and the messages from `firstKeptEntryId` on; older tool calls are no longer in the context | Pi compaction docs (`docs/compaction.md` lines 45–49); `research/research-pi.md` Q8 | Documented |
 | `keepRecentTokens` defaults to 20,000; compaction starts when the context exceeds the window minus `reserveTokens` (16,384) | Pi compaction docs (`docs/compaction.md` lines 32–45) | Documented |
 | The summary carries `<read-files>` and `<modified-files>` lists as text, which `features.ts` does not parse | Pi compaction docs (`docs/compaction.md` lines 202, 236, 266) | Documented |
 | Virtual-model router state survives compaction | **Pi extensions** (`docs/virtual-models.md` line 107) | Documented |
 | Compaction checks the window of the physical model each request is routed to: 500,000 for `gpt-6.2-sol`, 1,048,576 for DeepSeek V4.1 Flash | **Pi extensions** (`docs/virtual-models.md` line 29); Pi catalog (`openai-codex.json`, `openrouter.json`) | Documented / Source |
-| A compaction is also a cache reset: summary requests disable cache writes and use a fresh session id, and the plugin clears its cache ledger on `session_compact` | Pi compaction docs; `research/research-pi.md` Q6; plugin source `src/index.ts` line 155 | Documented / Source |
+| A compaction is also a cache reset: summary requests disable cache writes and use a fresh session id, and the plugin clears its cache ledger on `session_compact` | Pi compaction docs; `research/research-pi.md` Q6; plugin source `src/index.ts` line 170 | Documented / Source |
 
 ## S2. The floor the image moved (cause: Pi, through an extension in the pi-box image)
 

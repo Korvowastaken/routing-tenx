@@ -25,9 +25,9 @@ On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (
 **It happened if:** in a Best trace, a `compaction` record appears; some `decision` before it has a non-null `floorTier`; and some `decision` after it has `floorTier: null` and a `to.tier` ranked below that earlier `floorTier`. In other words, the task ran below its floor after a compaction.
 
 **Why the mechanism is real in my plugin:**
-- `index.ts` (line 114) builds features from `request.messages`, the context Pi is about to send. `features.ts` (lines 47–56) collects `pathsTouched` only from tool calls in those messages: `read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands.
+- `index.ts` (line 128) builds features from `request.messages`, the context Pi is about to send. `features.ts` (lines 50–60) collects `pathsTouched` only from tool calls in those messages: `read`/`edit`/`write`/`ls`/`find`/`grep` paths, and path-like tokens in `bash` commands.
 - After a compaction, those messages are the summary plus the most recent part of the history (about 20,000 tokens by default). Tool calls older than the cut are gone. Pi's summary does list `<read-files>` and `<modified-files>`, but as text inside the summary message, and `features.ts` never reads it.
-- `floorFor()` (`policy.ts` line 32) therefore returns null. The floor is recomputed on every call (line 81), and `RouterState` (`types.ts` line 117) holds tier, effort and counters but no floor. The router state survives compaction, but the floor is not part of it.
+- `floorFor()` (`policy.ts` line 37) therefore returns null. The floor is recomputed on every call (line 107), and `RouterState` (`types.ts` line 141) holds tier, effort and counters but no floor. The router state survives compaction, but the floor is not part of it.
 
 **Why it is unlikely in my runs:**
 - Compaction must happen at all. Pi compacts when the context exceeds the window of the model the request is routed to, minus 16,384 reserve tokens. That is about 484,000 tokens on `gpt-6.2-sol` (window 500,000 in Pi's catalog) and about 1,032,000 on DeepSeek V4.1 Flash (1,048,576). I expect SWE-rebench tasks to stay well under that. An overflow error would also trigger a compaction, but it comes from the same limits.
