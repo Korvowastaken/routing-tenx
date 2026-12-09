@@ -23,6 +23,7 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) =>
 const ROOT = resolve(import.meta.dirname, "..");
 const jobsDir = resolve(args.jobs ?? join(ROOT, "jobs"));
 const prefix = args.prefix ?? "";
+const DEST = resolve(args.dest ?? ROOT); // where runs/ and traces/ go with --copy
 const SUBSCRIPTION = new Set((args.subscription ?? "openai-codex").split(","));
 const policy = parse(readFileSync(join(ROOT, "policy.yaml"), "utf8"));
 const cheapModel = policy.tiers[0].model;
@@ -133,7 +134,7 @@ const SECRET = /(sk-or-v1-[\w]{10,}|sk-[A-Za-z0-9]{20,}|"(access|refresh)_?[tT]o
 const copied = [];
 if (args.copy) {
   for (const c of CONFIGS) for (const [id, t] of Object.entries(chosen[c])) {
-    const dest = join(ROOT, "runs", c, id);
+    const dest = join(DEST, "runs", c, id);
     mkdirSync(dest, { recursive: true });
     const files = [["result.json", "result.json"], ["verifier/reward.txt", "reward.txt"], ["verifier/report.json", "verifier-report.json"],
       ["agent/trajectory.json", "trajectory.json"]];
@@ -148,10 +149,18 @@ if (args.copy) {
       const trace = t.routeFiles.find((f) => f.endsWith(".jsonl"));
       if (trace) {
         const outcome = { reward: t.reward, passed: t.passed, trial: t.name, job: t.job };
-        const lines = readJsonl(trace).map((l) => (l.kind === "decision" ? { ...l, taskOutcome: outcome } : l));
+        // Each decision also gets the usage its call actually reported (the next main-session usage
+        // record), so a decision can be checked on its own: estimate before, reported usage after.
+        const raw = readJsonl(trace);
+        const lines = raw.map((l, i) => {
+          if (l.kind !== "decision") return l;
+          const next = raw.slice(i + 1).find((x) => x.kind === "decision" || (x.kind === "usage" && !x.delegate));
+          const actual = next?.kind === "usage" ? { model: next.model, usage: next.usage, listUsd: next.listUsd, durationMs: next.durationMs } : null;
+          return { ...l, actual, taskOutcome: outcome };
+        });
         lines.push({ kind: "outcome", at: t.finishedAt, task: id, ...outcome });
-        mkdirSync(join(ROOT, "traces"), { recursive: true });
-        writeFileSync(join(ROOT, "traces", `${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+        mkdirSync(join(DEST, "traces"), { recursive: true });
+        writeFileSync(join(DEST, "traces", `${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
       }
     }
   }
