@@ -6,11 +6,18 @@ What Sim Hours returned for the world and each scenario, through the project's M
 
 | Item | Version | Hash | Saved | Admission (the project's Check) |
 |---|---|---|---|---|
-| World `software/routed-harness` | 0.2.1 | `sha256:e6f5b932…a1938` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
-| S1 `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7…c745b3` | yes | **admitted**: all six checks passed (report `01a25ac6-592d-7245-b7c0-872a138b5464`, 9 Dec 12:27 UTC) |
-| S2 `s2-floor-from-image` | 0.1.0 | `sha256:84ab9029…fbacfb` | yes | **admitted**: all six checks passed (report `01a25aed-ba2f-730d-b2c8-d0520942b38e`, 9 Dec 13:10 UTC) |
+| World `software/routed-harness` | 0.2.2 | `sha256:5020c9d5…b8a21a` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
+| S1 `s1-floor-after-compaction` | 0.2.2 | `sha256:d748ba2b…7357f2` | yes | **admitted**: all six checks passed (report `01a25b57-7f2c-771b-94dc-b36f1c9ff8e9`, 9 Dec 15:06 UTC) |
+| S2 `s2-floor-from-image` | 0.1.1 | `sha256:e533bd0c…ecbcf4` | yes | **admitted**: all six checks passed (report `01a25b5a-7a6c-77d5-bc17-049b1e8bf69e`, 9 Dec 15:09 UTC) |
+| S3 `s3-usage-shape` | 0.2.1 | `sha256:eaad5bdd…a80128` | yes | **admitted**: all six checks passed (report `01a25b5c-3831-7734-8f5c-e0d8024da38c`, 9 Dec 15:11 UTC) |
 | Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
-| S3 `s3-usage-shape` | 0.2.0 | `sha256:9819bca6…4cd507` | yes | **admitted**: all six checks passed (report `01a25a57-d9b7-71a6-a0d3-7a60159b5498`, 9 Dec 10:27 UTC) |
+
+Earlier admitted versions, on world 0.2.1:
+- S3 0.2.0, admitted 10:27 UTC;
+- S1 0.2.1, admitted 12:27 UTC;
+- S2 0.1.0, admitted 13:10 UTC.
+
+World 0.2.2 added in-world source citations and a change and incident log, so the three incidents were re-saved against it and passed again. See `world/README.md`, "World 0.2.2".
 
 The project page is green: 3 of 3 scenarios admitted, 3 sealed halves complete, and the world checklist passes.
 

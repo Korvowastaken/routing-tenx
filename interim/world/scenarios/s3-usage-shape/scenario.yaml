@@ -1,9 +1,9 @@
 id: s3-usage-shape
-version: 0.2.0
+version: 0.2.1
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.1
+  version: 0.2.2
 summary: The Agent Spend meter says Copperline's agents stopped hitting the prompt cache and are running far over
   budget, while the plugin's own receipts say the cache is fine.
 duration_virtual_ms: 7200000
@@ -94,7 +94,7 @@ personas:
       week. Pi maps both usage shapes (cached_tokens or input_tokens_details.cached_tokens) to cacheRead before
       the plugin sees them.
   - id: f-202
-    text: Maya shipped a new pi-box image yesterday evening with copperline-context 0.4. I have not looked at what
+    text: Maya shipped a new pi-box image yesterday morning with copperline-context 0.4. I have not looked at what
       changed in it.
   disclosure:
   - fact_id: f-201
@@ -174,6 +174,17 @@ evidence:
     params:
       component_id: platform-docs
       doc_id: kb-prices
+- id: ev-changes
+  title: Change and incident log
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-changes
 actions:
 - id: pin-api-v1
   title: Pin the provider account's API version header to v1 for every client

@@ -4,12 +4,24 @@ The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) o
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.1 | `sha256:e6f5b93202edc19e3955beb33ffd958fda9787b304a6c819a9099fba7a6a1938` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7afd1f59c129f440f4a1759433fbd3cb6c5740b4de297e2d558c745b3` |
-| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.0 | `sha256:84ab9029954caa39ad5abb8b5a2b254e4dd9227faf9d58b55f2325ff41fbacfb` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.0 | `sha256:9819bca67ab7d65456707cdd48556e002e54af41e59c075e5b1cedb77c4cd507` |
+| World | `software/routed-harness` | 0.2.2 | `sha256:5020c9d55fdfcb2da67058d8b11e2fe7c447156eadb5708eb98e9a8126b8a21a` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.2 | `sha256:d748ba2bdeb1f7ff4f04765f0200ac29d9ff5d454f72640d291b0374f07357f2` |
+| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.1 | `sha256:e533bd0ccdd2d7cdf377f9669f7961e5cfe53d74532873b07a91391edcecbcf4` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.1 | `sha256:eaad5bdd7d4b3f07c49bb48150c70d545ce8a79fc814cc4cbdc83ba4e9a80128` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
+
+## World 0.2.2
+
+World 0.2.2 puts the sources inside the world, so a responder (or a grader that sees only Sim Hours) can check them.
+- **Sources lines:** POLICY.md cites the plugin source; the prices doc cites the OpenAI, Anthropic, DeepSeek and OpenRouter docs; the pi-box notes cite Pi's compaction and extensions docs.
+- **An observed line:** the prices doc carries our own cache probe of 8 December (same-model calls read 97–99% from cache; `cacheWrite` was 0 on every call).
+- **A change and incident log** (`kb-changes`, pinned in #agent-tooling). Its entries are real events in the world that the evidence clears, and they serve as decoys:
+  - **S1:** policy PR #412, opened 15 minutes before the breach and not merged.
+  - **S2:** a Codex 429 incident that ended five minutes before the breach began.
+  - **S3:** the image release and a new OpenRouter host.
+
+S1 0.2.2, S2 0.1.1 and S3 0.2.1 pin world 0.2.2 and add the log as evidence and decoy. S3's Dev now says the image shipped "yesterday morning", to match the log.
 
 ## How the world maps to Copperline
 

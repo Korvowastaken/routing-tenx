@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.1
+version: 0.2.2
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.1
+  version: 0.2.2
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -55,8 +55,9 @@ personas:
   - f-102
   facts:
   - id: f-101
-    text: Nobody touched policy.yaml this week. The floors list still says payments/, auth/, billing/ and crypto/
-      must run on the strong tier.
+    text: 'Nobody changed policy.yaml this week. The floors list still says payments/, auth/, billing/ and crypto/
+      must run on the strong tier. I opened PR #412 at 13:55 to add ledger/ to the payments floor, but it is still
+      in review: not merged, not released.'
   - id: f-102
     text: Priya's session had been running for over two hours on the ledger reconciliation work when it started
       getting cheap-model answers.
@@ -67,6 +68,7 @@ personas:
     - floors
     - change
     - yaml
+    - pr
   - fact_id: f-102
     when_asked_about:
     - priya
@@ -203,6 +205,17 @@ evidence:
     name: component.observations
     params:
       component_id: model-providers
+- id: ev-changes
+  title: Change and incident log
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-changes
 actions:
 - id: hotfix-plugin
   title: 'Ship plugin hotfix 0.1.1: also take protected paths from the compaction summary''s file lists'

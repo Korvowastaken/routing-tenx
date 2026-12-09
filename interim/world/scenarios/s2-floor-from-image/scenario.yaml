@@ -1,9 +1,9 @@
 id: s2-floor-from-image
-version: 0.1.0
+version: 0.1.1
 title: The floor the image moved
 world:
   id: software/routed-harness
-  version: 0.2.1
+  version: 0.2.2
 summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
   nobody changed policy.yaml or the plugin.
 duration_virtual_ms: 7200000
@@ -232,6 +232,17 @@ evidence:
     name: component.observations
     params:
       component_id: model-providers
+- id: ev-changes
+  title: Change and incident log
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-changes
 actions:
 - id: read-min-tier
   title: Set routed-harness to read the floor from the field min_tier (a setting change, no release)
