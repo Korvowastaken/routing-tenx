@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+// Builds RESULTS.md, runs/ and traces/ from Harbor job folders. Every figure comes from files
+// the script copies into runs/ (or traces/), so each number can be checked against them.
+//
+//   node scripts/summarize.mjs --heldout HELDOUT.md --jobs jobs --prefix held- --out RESULTS.md --copy
+//   node scripts/summarize.mjs --tasks psf__black-4952,pycqa__isort-2491 --jobs jobs --prefix tune- --out /tmp/TUNING.md
+//
+// A trial belongs to a configuration by how it was started: route_enabled=false on the pinned
+// model is A, on the cheapest tier's model is B, and router/auto is Best. When one task has
+// several trials of one configuration, the latest finished one without an infrastructure error
+// counts; the others are listed under "Reruns".
+//
+// Costs: each call's cost as Pi recorded it. For OpenRouter that is the amount OpenRouter billed
+// (totalFromProvider); for the Codex login it is Pi's list price times the reported tokens.
+// "Paid" counts $0 for providers reached on a flat subscription (openai-codex).
+
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
+import { parse } from "yaml";
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, all) =>
+  x.startsWith("--") ? [...a, [x.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : true]] : a, []));
+const ROOT = resolve(import.meta.dirname, "..");
+const jobsDir = resolve(args.jobs ?? join(ROOT, "jobs"));
+const prefix = args.prefix ?? "";
+const SUBSCRIPTION = new Set((args.subscription ?? "openai-codex").split(","));
+const policy = parse(readFileSync(join(ROOT, "policy.yaml"), "utf8"));
+const cheapModel = policy.tiers[0].model;
+
+let ids;
+if (args.heldout) {
+  // HELDOUT.md: every token that looks like owner__repo-NUMBER is a task id.
+  ids = [...new Set(readFileSync(args.heldout, "utf8").match(/[\w.-]+__[\w.-]+-\d+/g) ?? [])];
+} else ids = String(args.tasks ?? "").split(",").filter(Boolean);
+if (!ids.length) throw new Error("no task ids: pass --heldout HELDOUT.md or --tasks a,b");
+
+const median = (xs) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+const sec = (a, b) => (Date.parse(b) - Date.parse(a)) / 1000;
+const readJsonl = (f) => readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+
+function configOf(r) {
+  const a = r.config.agent;
+  const k = a.kwargs ?? {};
+  if (a.model_name === "router/auto") return k.route_off ? "Best-off" : "Best";
+  if (k.route_enabled === false && a.model_name === policy.pinnedModel) return "A";
+  if (k.route_enabled === false && a.model_name === cheapModel) return "B";
+  return `other:${a.model_name}`;
+}
+
+function zero() {
+  return { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0,
+    list: { cached: 0, uncached: 0, output: 0, total: 0 }, paid: { cached: 0, uncached: 0, output: 0, total: 0 } };
+}
+function add(t, provider, u) {
+  const c = u.cost ?? {};
+  t.input += u.input ?? 0; t.cacheRead += u.cacheRead ?? 0; t.cacheWrite += u.cacheWrite ?? 0; t.output += u.output ?? 0;
+  const parts = { cached: c.cacheRead ?? 0, uncached: (c.input ?? 0) + (c.cacheWrite ?? 0), output: c.output ?? 0 };
+  const sum = parts.cached + parts.uncached + parts.output;
+  const total = c.total ?? sum;
+  // OpenRouter reports what it billed (totalFromProvider); Pi prices the parts from its own catalog.
+  // The two differ call by call, so the parts are scaled to the billed total.
+  if (c.totalFromProvider && sum > 0) for (const k of Object.keys(parts)) parts[k] *= total / sum;
+  const paidShare = SUBSCRIPTION.has(provider) ? 0 : 1;
+  for (const k of ["cached", "uncached", "output"]) { t.list[k] += parts[k]; t.paid[k] += parts[k] * paidShare; }
+  t.list.total += total; t.paid.total += total * paidShare;
+}
+
+/** Everything one trial folder says, read from its own files. */
+function readTrial(dir) {
+  const r = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+  const sessDir = join(dir, "agent", "pi", "sessions");
+  const sessFile = existsSync(sessDir) ? readdirSync(sessDir).filter((f) => f.endsWith(".jsonl")).map((f) => join(sessDir, f))[0] : undefined;
+  const routeDir = join(dir, "agent", "route");
+  const routeFiles = existsSync(routeDir) ? readdirSync(routeDir).map((f) => join(routeDir, f)) : [];
+  const agent = zero(); // the main session's own LLM calls
+  const extra = zero(); // router (Jev) and delegate sub-agent calls
+  const latencies = [];
+  let switches = 0, effortChanges = 0, prev = null, prevEffort = null;
+  if (sessFile) for (const e of readJsonl(sessFile)) {
+    if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) {
+      const m = e.message;
+      agent.calls++;
+      add(agent, m.provider, m.usage);
+      if (m.durationMs) latencies.push(m.durationMs / 1000);
+      const id = `${m.provider}/${m.model}`;
+      if (prev && id !== prev) switches++;
+      else if (prevEffort && m.thinkingLevel && m.thinkingLevel !== prevEffort) effortChanges++;
+      prev = id; prevEffort = m.thinkingLevel;
+    } else if (e.type === "usage" && e.usage) {
+      extra.calls++;
+      add(extra, e.provider, e.usage);
+    }
+  }
+  const reward = r.verifier_result?.rewards?.reward ?? null;
+  return {
+    dir, name: basename(dir), task: r.task_name.replace(/^.*\//, ""), config: configOf(r), engine: r.config.agent.kwargs?.route_engine,
+    reward, passed: reward === 1, error: r.exception_info ? String(r.exception_info.exception_type ?? "error") : null,
+    finishedAt: r.finished_at, wallSec: r.agent_execution ? sec(r.agent_execution.started_at, r.agent_execution.finished_at) : null,
+    agent, extra, latencies, switches, effortChanges, sessFile, routeFiles,
+    harborCost: r.agent_result?.cost_usd ?? null,
+  };
+}
+
+// Collect trials from job folders whose name starts with the prefix.
+const trials = [];
+for (const job of readdirSync(jobsDir).filter((j) => j.startsWith(prefix))) {
+  const jd = join(jobsDir, job);
+  for (const t of readdirSync(jd, { withFileTypes: true }).filter((d) => d.isDirectory())) {
+    if (existsSync(join(jd, t.name, "result.json"))) trials.push({ job, ...readTrial(join(jd, t.name)) });
+  }
+}
+const CONFIGS = ["A", "B", "Best"];
+const chosen = {}; // config -> task -> trial
+const reruns = [];
+for (const c of CONFIGS) {
+  chosen[c] = {};
+  for (const id of ids) {
+    const mine = trials.filter((t) => t.config === c && t.task === id).sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
+    const ok = mine.filter((t) => !t.error && t.reward !== null);
+    const pick = ok.at(-1) ?? mine.at(-1);
+    if (pick) chosen[c][id] = pick;
+    for (const t of mine) if (t !== pick) reruns.push(t);
+  }
+}
+
+// Copy the evidence: runs/<config>/<task>/ and traces/<task>.jsonl (Best's decisions plus the outcome).
+const SECRET = /(sk-or-v1-[\w]{10,}|sk-[A-Za-z0-9]{20,}|"(access|refresh)_?[tT]oken"\s*:\s*"[^"]{12,}|eyJ[\w-]{20,}\.[\w-]{20,})/;
+const copied = [];
+if (args.copy) {
+  for (const c of CONFIGS) for (const [id, t] of Object.entries(chosen[c])) {
+    const dest = join(ROOT, "runs", c, id);
+    mkdirSync(dest, { recursive: true });
+    const files = [["result.json", "result.json"], ["verifier/reward.txt", "reward.txt"], ["verifier/report.json", "verifier-report.json"],
+      ["agent/trajectory.json", "trajectory.json"]];
+    for (const [from, to] of files) if (existsSync(join(t.dir, from))) cpSync(join(t.dir, from), join(dest, to));
+    if (t.sessFile) cpSync(t.sessFile, join(dest, "pi-session.jsonl"));
+    for (const f of t.routeFiles) cpSync(f, join(dest, basename(f).endsWith(".receipt.md") ? "receipt.md" : "route-trace.jsonl"));
+    for (const f of readdirSync(dest)) {
+      if (SECRET.test(readFileSync(join(dest, f), "utf8"))) throw new Error(`possible secret in ${join(dest, f)}: stopping before anything is committed`);
+    }
+    copied.push(dest);
+    if (c === "Best") {
+      const trace = t.routeFiles.find((f) => f.endsWith(".jsonl"));
+      if (trace) {
+        const outcome = { reward: t.reward, passed: t.passed, trial: t.name, job: t.job };
+        const lines = readJsonl(trace).map((l) => (l.kind === "decision" ? { ...l, taskOutcome: outcome } : l));
+        lines.push({ kind: "outcome", at: t.finishedAt, task: id, ...outcome });
+        mkdirSync(join(ROOT, "traces"), { recursive: true });
+        writeFileSync(join(ROOT, "traces", `${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+      }
+    }
+  }
+}
+
+// Figures per configuration.
+const usd = (x) => (x === null || x === undefined || Number.isNaN(x) ? "n/a" : `$${x.toFixed(4)}`);
+const pct = (x) => (x === null || Number.isNaN(x) ? "n/a" : `${(100 * x).toFixed(1)}%`);
+function figures(c) {
+  const ts = ids.map((id) => chosen[c][id]).filter(Boolean);
+  const tot = zero();
+  const all = zero();
+  for (const t of ts) for (const src of [t.agent, t.extra]) for (const k of ["calls", "input", "cacheRead", "cacheWrite", "output"]) tot[k] += src === t.agent ? src[k] : 0;
+  for (const t of ts) for (const src of [t.agent, t.extra]) for (const k of ["cached", "uncached", "output", "total"]) { all.list[k] += src.list[k]; all.paid[k] += src.paid[k]; }
+  const passed = ts.filter((t) => t.passed).length;
+  const per = (x) => (passed ? x / passed : null);
+  const prompt = tot.input + tot.cacheRead + tot.cacheWrite;
+  return {
+    ran: ts.length, passed, missing: ids.filter((id) => !chosen[c][id]),
+    paid: all.paid, list: all.list, perPassedPaid: per(all.paid.total), perPassedList: per(all.list.total),
+    split: { cached: per(all.paid.cached), uncached: per(all.paid.uncached), output: per(all.paid.output) },
+    splitList: { cached: per(all.list.cached), uncached: per(all.list.uncached), output: per(all.list.output) },
+    cacheHit: prompt ? tot.cacheRead / prompt : null,
+    medianLatency: median(ts.flatMap((t) => t.latencies)),
+    medianWall: median(ts.map((t) => t.wallSec).filter((x) => x !== null)),
+    switches: ts.reduce((a, t) => a + t.switches, 0), effortChanges: ts.reduce((a, t) => a + t.effortChanges, 0),
+    calls: tot.calls, extraUsd: ts.reduce((a, t) => a + t.extra.list.total, 0),
+  };
+}
+const F = Object.fromEntries(CONFIGS.map((c) => [c, figures(c)]));
+
+const out = [];
+out.push(`# Results`, ``,
+  `Generated by \`node scripts/summarize.mjs${process.argv.slice(2).length ? " " + process.argv.slice(2).join(" ") : ""}\` from the Harbor job folders. Every figure below follows from the files in \`runs/\` (and \`traces/\` for Best).`, ``,
+  `- **A**: Pi pinned to ${policy.pinnedModel}, default effort. **B**: Pi pinned to ${cheapModel}. **Best**: Pi with the plugin (router/auto), policy ${policy.version}.`,
+  `- **Paid** counts $0 for ${[...SUBSCRIPTION].join(", ")} (flat subscription) and the per-token price for everything else, including the router's own Jev calls and delegate sub-agents. **List** prices every token at the provider's list price; it is an estimate, not money spent.`,
+  `- Cost per passed task = all spend on the held-out ids divided by the tasks passed, so failed attempts count against it.`, ``);
+out.push(`## Summary (${ids.length} task ids)`, ``,
+  `| Figure | A | B | Best |`, `|---|---|---|---|`);
+const row = (label, f) => out.push(`| ${label} | ${CONFIGS.map((c) => f(F[c])).join(" | ")} |`);
+row("Tasks passed", (f) => `${f.passed} / ${ids.length}${f.missing.length ? ` (${f.missing.length} not run)` : ""}`);
+row("Cost per passed task, paid", (f) => usd(f.perPassedPaid));
+row("… cached input, paid", (f) => usd(f.split.cached));
+row("… uncached input (incl. cache writes), paid", (f) => usd(f.split.uncached));
+row("… output, paid", (f) => usd(f.split.output));
+row("Cost per passed task, list-price estimate", (f) => usd(f.perPassedList));
+row("… cached / uncached / output, list", (f) => `${usd(f.splitList.cached)} / ${usd(f.splitList.uncached)} / ${usd(f.splitList.output)}`);
+row("Total spend, paid / list", (f) => `${usd(f.paid.total)} / ${usd(f.list.total)}`);
+row("Cache hit rate (cache reads ÷ prompt tokens)", (f) => pct(f.cacheHit));
+row("Median latency per LLM call", (f) => (f.medianLatency === null ? "n/a" : `${f.medianLatency.toFixed(1)} s`));
+row("Median wall-clock per task (agent run)", (f) => (f.medianWall === null ? "n/a" : `${(f.medianWall / 60).toFixed(1)} min`));
+row("Model switches (all tasks)", (f) => String(f.switches));
+row("Effort-only changes (all tasks)", (f) => String(f.effortChanges));
+row("Agent LLM calls (all tasks)", (f) => String(f.calls));
+row("Router and sub-agent calls, list", (f) => usd(f.extraUsd));
+out.push(``);
+
+out.push(`## Per task`, ``, `| Task | A | B | Best |`, `|---|---|---|---|`);
+const cell = (t) => !t ? "not run" : `${t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min" : "n/a"}${t.config === "Best" ? `, ${t.switches} sw` : ""}`;
+for (const id of ids) out.push(`| ${id} | ${CONFIGS.map((c) => cell(chosen[c][id])).join(" | ")} |`);
+out.push(``);
+
+out.push(`## Where Best did worse than A`, ``);
+const worse = ids.filter((id) => chosen.A[id]?.passed && chosen.Best[id] && !chosen.Best[id].passed);
+const better = ids.filter((id) => chosen.Best[id]?.passed && chosen.A[id] && !chosen.A[id].passed);
+out.push(worse.length ? `- Best failed ${worse.length} task(s) that A passed: ${worse.join(", ")}.` : `- No task that A passed was failed by Best.`);
+out.push(better.length ? `- Best passed ${better.length} task(s) that A failed: ${better.join(", ")}.` : `- Best passed no task that A failed.`);
+const dearer = ids.filter((id) => chosen.A[id] && chosen.Best[id] && chosen.Best[id].agent.list.total + chosen.Best[id].extra.list.total > chosen.A[id].agent.list.total);
+out.push(`- At list price Best cost more than A on ${dearer.length} of ${ids.filter((id) => chosen.A[id] && chosen.Best[id]).length} task(s)${dearer.length ? `: ${dearer.join(", ")}` : ""}.`);
+out.push(``);
+if (reruns.length) {
+  out.push(`## Reruns (not counted above)`, ``);
+  for (const t of reruns) out.push(`- ${t.config} ${t.task}: ${t.job}/${t.name}, ${t.error ? `error ${t.error}` : `reward ${t.reward}`}`);
+  out.push(``);
+}
+const text = out.join("\n");
+if (args.out) writeFileSync(args.out, text);
+else process.stdout.write(text);
+if (copied.length) console.error(`copied ${copied.length} trial(s) into runs/ and Best traces into traces/`);
