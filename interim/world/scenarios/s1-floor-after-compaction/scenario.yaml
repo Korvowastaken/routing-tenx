@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.4
+version: 0.2.5
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.4
+  version: 0.2.5
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000

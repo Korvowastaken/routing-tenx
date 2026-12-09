@@ -42,7 +42,7 @@ Sim fault: `routed-harness.policy_field_renamed`, the same fault as S1, for a di
 
 ## S3. The cache that vanished from the bill (cause: provider)
 
-Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two shapes v1 `cached_tokens` and v2 `cache_read_tokens`. The world's docs use real names instead: the usage export moves cached input from a top-level `cached_tokens` (Chat Completions style) to `input_tokens_details.cached_tokens` (Responses style). Pi reads the response in either shape, and the meter reads only the top-level field. The world's `kb-usage-sample` follows one request through all three records. Real providers differ the same way, as the first rows show.
+Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two shapes v1 `cached_tokens` and v2 `cache_read_tokens`. The world's docs use real names instead: the usage export moves cached input from a top-level `cached_tokens` (the older export shape, and the last fallback Pi's Chat Completions parser tries) to `input_tokens_details.cached_tokens` (the Responses API's name). Pi reads the response in either shape, and the meter reads only the top-level field. The world's `kb-usage-sample` follows one request through all three records. Real providers differ the same way, as the first rows show.
 
 | Mechanism | Where | Kind |
 |---|---|---|

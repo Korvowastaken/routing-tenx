@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.4
+version: 0.2.5
 domain: software
 title: Copperline agent platform
 components:
@@ -379,8 +379,8 @@ components:
       - Call numbers are the plugin's callIndex, counted from the assistant messages still in Pi's context; a compaction resets
         them.
       - '13:58:41 decision call 212: rule stay, to strong (gpt-6.2-sol, medium), floorTier strong, features.pathsTouched [payments/ledger/reconcile.py,
-        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], why: The agent touched a protected path (payments/ledger/reconcile.py,
-        ...): strong is the lowest tier allowed.'
+        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], why: Nothing calls for a change, so the model
+        stays put and its cache stays warm.'
       - '14:00:07 compaction: reason threshold, note: cache ledger cleared. Kept context: the summary message plus the last
         turns (about 20k tokens), none of which call a tool on a payments/ path.'
       - '14:03:55 decision call 4: rule stay, to strong, floorTier null, features.pathsTouched [], quiet calls 1.'
@@ -426,6 +426,8 @@ components:
       - cached
       - fields
       lines:
+      - The Codex account usage export is Copperline's billing feed from the provider account (one record per request). Its
+        fields follow OpenAI's documented usage names; the feed itself is part of this world.
       - Request 01a25b0c from session 77d2 on gpt-6.2-sol through the Codex backend, 10:32:18.
       - 'Codex account usage export record (the account default became API v2 at 10:10): input_tokens 60000, input_tokens_details.cached_tokens
         54000, output_tokens 1500. The v2 record has no top-level cached_tokens field.'
@@ -434,8 +436,9 @@ components:
       - 'Agent Spend meter, which reads the Codex account usage export: cached_tokens not present, read as 0; all 60000 input
         tokens priced at the full input rate.'
       - 'Same request type at 09:55, under the v1 export: the record carried a top-level cached_tokens 54000, and the meter
-        priced those tokens at the cached rate. Metered spend for the 10:00-10:10 window matched the plugin''s receipts within
-        2%; for 10:10-10:20 it was 3.9 times the receipts.'
+        priced those tokens at the cached rate. Metered spend against the plugin''s receipts, by 10-minute window: 10:00-10:10
+        within 2%; 10:10-10:20 3.9 times. AgentSpendDrift fired at 10:20, when the first full window after the change closed
+        above 1.5 times.'
     ports:
     - id: out
       direction: out

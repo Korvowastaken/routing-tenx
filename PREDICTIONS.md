@@ -12,7 +12,7 @@ I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before w
 | S2 | The floor the image moved | Pi (an extension handing the plugin another policy file) | 0.01 |
 | S3 | The cache that vanished from the bill | Provider (usage fields in another shape) | 0.05 |
 
-All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, nothing in my setup hands the plugin a policy file other than its own. S3 rests on one part of my pool that I have not observed: the cheap tier through OpenRouter.
+All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, nothing in my setup hands the plugin a policy file other than its own. S3 rested on the one part of my pool I had not observed, the cheap tier through OpenRouter; the tuning runs have since shown Pi reading its cache counts on 197 of 204 calls.
 
 ## History
 
@@ -54,7 +54,7 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 
 ## S2. The floor the image moved (0.01)
 
-**It happened if:** in any Best trace, a `decision` has `floorTier: null` and a `to.tier` below strong while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/`, and no `compaction` record comes before it in that trace. A `plugin_loaded` record whose `policyPath` is not the shipped `policy.yaml` does not count on its own: a different policy file that still floors those paths is harmless. The compaction condition keeps S1 from counting here.
+**It happened if:** in any Best trace, a `decision` has `floorTier: null` and a `to.tier` below strong while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/`, no `compaction` record comes before it in that trace, and the last `plugin_loaded` record before it has a `policyPath` other than the shipped `policy.yaml` whose floors list does not match that path as written (so the loaded file is what lost the floor). A `plugin_loaded` record with another `policyPath` does not count on its own: a different policy file that still floors those paths is harmless. The compaction condition keeps S1 from counting here.
 
 **Why the mechanism is real in my plugin:**
 - `src/index.ts` (line 46) loads the policy from `ROUTE_POLICY` when that variable is set, so whatever sets up the environment Pi runs in can swap the policy without touching the plugin.
@@ -70,7 +70,7 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 
 ## S3. The cache that vanished from the bill (0.05)
 
-**It happened if:** in any held-out A, B or Best run, my cost accounting prices cached input at the full rate because it read a usage field that did not hold the cached tokens. Concretely, for some call either Pi's session file records `cacheRead: 0` while the provider's own record for the same request (OpenRouter generation record matched by generation id, or the Codex response usage) shows cached tokens above zero, or `scripts/summarize.mjs` or a receipt shows a task's cache-hit share at 0% while the Pi session files for the same calls show `cacheRead` above zero. Calls with no matched provider record are left out; if no held-out run keeps the provider records, the first branch is unscorable and only the second counts.
+**It happened if:** in any held-out A, B or Best run, my cost accounting prices cached input at the full rate because it read a usage field that did not hold the cached tokens. Concretely, for some call either Pi's session file records `cacheRead: 0` while the provider's own record for the same request (OpenRouter generation record matched by generation id, or the Codex response usage) shows cached tokens above zero, or the input cost that `scripts/summarize.mjs` or a receipt charges for a task is higher than `prices.yaml` gives for the same calls' cached and uncached tokens as Pi's session files record them, by more than rounding. Calls with no matched provider record are left out; if no held-out run keeps the provider records, the first branch is unscorable and only the second counts.
 
 **Why it is unlikely in my runs:**
 - None of my cost accounting reads a provider-specific field. The plugin's receipts and traces read Pi's normalised `usage.cacheRead` (`src/index.ts`, `message_end`). Harbor's Pi agent sets `cached_tokens = cacheRead` from the session file (`research/research-harbor.md`, `pi.py:795-837`). The summariser I will write for `RESULTS.md` will read only those same fields, and I am committing to that here. So a renamed provider field can only reach my numbers through Pi's own parsing.

@@ -6,18 +6,18 @@ What Sim Hours returned for the world and each scenario, through the project's M
 
 | Item | Version | Hash | Saved | Admission (the project's Check) |
 |---|---|---|---|---|
-| World `software/routed-harness` | 0.2.4 | `sha256:b7a7c7a4…01927d` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
-| S1 `s1-floor-after-compaction` | 0.2.4 | `sha256:ef73caf0…bd89c0` | yes | **admitted**: all six checks passed (report `01a25b7a-d2d5-7124-a3ee-8163fce62ac7`, 9 Dec 15:45 UTC) |
-| S2 `s2-floor-from-image` | 0.1.3 | `sha256:b73dc878…124734` | yes | **admitted**: all six checks passed (report `01a25b7c-f699-73c6-af43-26d34da443f7`, 9 Dec 15:47 UTC) |
-| S3 `s3-usage-shape` | 0.2.3 | `sha256:fdd05b1a…767656` | yes | **admitted**: all six checks passed (report `01a25b7e-58a5-7122-9875-62d5706d9807`, 9 Dec 15:48 UTC) |
+| World `software/routed-harness` | 0.2.5 | `sha256:a001704f…166a40` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
+| S1 `s1-floor-after-compaction` | 0.2.5 | `sha256:90d5d5f1…a48f375` | yes | **admitted**: all six checks passed (report `01a25b85-1d4a-77be-9f4b-149ace621907`, 9 Dec 15:56 UTC) |
+| S2 `s2-floor-from-image` | 0.1.4 | `sha256:cf751af5…4fa935c` | yes | **admitted**: all six checks passed (report `01a25b88-5ae8-7368-b9d7-cc801376dea7`, 9 Dec 15:59 UTC) |
+| S3 `s3-usage-shape` | 0.2.4 | `sha256:cd1190da…48ca534c` | yes | **admitted**: all six checks passed (report `01a25b8a-2bc0-716d-ac3f-70de288a794c`, 9 Dec 16:01 UTC) |
 | Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
 
-Earlier admitted versions: on world 0.2.3, S1 0.2.3 (15:33), S2 0.1.2 (15:35) and S3 0.2.2 (15:37); on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
+Earlier admitted versions: on world 0.2.4, S1 0.2.4 (15:45), S2 0.1.3 (15:47) and S3 0.2.3 (15:48); on world 0.2.3, S1 0.2.3 (15:33), S2 0.1.2 (15:35) and S3 0.2.2 (15:37); on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
 - S3 0.2.0, admitted 10:27 UTC;
 - S1 0.2.1, admitted 12:27 UTC;
 - S2 0.1.0, admitted 13:10 UTC.
 
-World 0.2.2 added in-world source citations and a change and incident log. World 0.2.3 added the routelog and usage records each incident's milestones now cite. Each time the three incidents were re-saved against the new world and passed again. See `world/README.md`, "World 0.2.2".
+World 0.2.2 added in-world source citations and a change and incident log. World 0.2.3 added the routelog and usage records each incident's milestones now cite. Worlds 0.2.4 and 0.2.5 fixed places where those records disagreed with each other or with the code. Each time the three incidents were re-saved against the new world and passed again. See `world/README.md`, "World 0.2.2".
 
 The project page is green: 3 of 3 scenarios admitted, 3 sealed halves complete, and the world checklist passes.
 
@@ -42,7 +42,7 @@ Simulating the world also turned up two router settings in world 0.2.0 that woul
 
 Repairs now use the components' own actions through `component.act`:
 - S1's plugin hotfix calls `set_plugin_field` so the plugin reads the protected paths from where compaction left them.
-- S2's setting change calls `set_plugin_field` so the plugin reads the floor from the field the image's policy file uses.
+- S2's in-place correction of the plugin's floor settings calls `set_plugin_field`. In Copperline it corrects the floor paths the reloaded plugin uses, which the platform file wrote as absolute paths.
 - S3 calls `pin_api_version` with `v1`.
 
 ## Why S2 was replaced
@@ -53,7 +53,7 @@ The first S2 with a fix check, `s2-prefix-changed` 0.2.0, failed on 9 December w
 - A sealed fault cannot be given an end time. The compiler rejects `until`, `clear_at`, `end_at`, `recover_at`, `duration_ms` and similar fields.
 - Only two faults in the world's components have a repairing action: the router's `policy_field_renamed` (`set_plugin_field`) and the provider's `usage_fields_renamed` (`pin_api_version`).
 
-The new S2, `s2-floor-from-image`, keeps a Pi-side cause (the pi-box image's `copperline-context` 0.4 hands the plugin a policy file in another schema) and uses the router fault, which the setting change `set_plugin_field min_tier` repairs. `s2-prefix-changed` stays in the Sim Hours project as a failed draft; the project needs three admitted scenarios and allows up to ten.
+The new S2, `s2-floor-from-image`, keeps a Pi-side cause (the pi-box image's `copperline-context` 0.4 reloads the plugin with a valid platform policy file whose floor paths are absolute) and uses the router fault, which the setting change `set_plugin_field min_tier` repairs. `s2-prefix-changed` stays in the Sim Hours project as a failed draft; the project needs three admitted scenarios and allows up to ten.
 
 ## How it was checked
 

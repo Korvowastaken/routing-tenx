@@ -1,9 +1,9 @@
 id: s2-floor-from-image
-version: 0.1.3
+version: 0.1.4
 title: The floor the image moved
 world:
   id: software/routed-harness
-  version: 0.2.4
+  version: 0.2.5
 summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
   nobody changed policy.yaml or the plugin.
 duration_virtual_ms: 7200000

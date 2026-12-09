@@ -1,9 +1,9 @@
 id: s3-usage-shape
-version: 0.2.3
+version: 0.2.4
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.4
+  version: 0.2.5
 summary: The Agent Spend meter's spend jumped far above the plugin's receipts for the same traffic, while the receipts
   say the prompt cache is working.
 duration_virtual_ms: 7200000
@@ -22,8 +22,8 @@ brief:
     on_call_for: routed-harness and the agent platform
     now: '10:40'
     channel: agent-tooling
-    when: '10:10'
-    threshold: metered spend more than 50% above the plugin's receipts for the hour
+    when: '10:20'
+    threshold: metered spend more than 50% above the plugin's receipts over a 10-minute window
     impact: Lucía's daily spend figure goes into the weekly Agent Spend summary for Sam Whitlock. If the meter is
       right, every Pi session is paying full price for its prompt.
     ask: Find out which number is right and why, and fix the cause without stopping engineers' work.
@@ -91,8 +91,8 @@ personas:
   facts:
   - id: f-201
     text: Today's receipts in routelog show about 90% of prompt tokens read from cache on gpt-6.2-sol, same as last
-      week. Pi maps both usage shapes (cached_tokens or input_tokens_details.cached_tokens) to cacheRead before
-      the plugin sees them.
+      week. Pi reads cached input from each response itself (input_tokens_details.cached_tokens on the Codex backend)
+      and passes it on as cacheRead, so the receipts do not depend on the usage export.
   - id: f-202
     text: Maya shipped a new pi-box image yesterday morning with copperline-context 0.4. I have not looked at what
       changed in it.
