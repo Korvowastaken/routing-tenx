@@ -1,6 +1,6 @@
 # Predictions
 
-For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own runs this week: the tuning runs and the held-out runs of configurations A, B and Best, on the plugin as it stands at the interim commit (routed-harness 0.1.0, policy 0.1.0, Pi 1.8.0, Harbor 0.28.0 with the `pi_routed:PiRouted` adapter, engine `jev` for Best and `rules` as its fallback).
+For each scenario in `interim/world/`, the probability (0 to 1) that it happens in my own runs this week: the tuning runs and the held-out runs of configurations A, B and Best, on the plugin as it stands at the `interim` tag (routed-harness 0.1.0 with policy 0.3.0, Pi 1.8.0, Harbor 0.28.0 with the `pi_routed:PiRouted` adapter, engine `jev` for Best and `rules` as its fallback). S1 and S3 were written against policy 0.1.0; see History for what changed since and why it leaves them as they are.
 
 I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before writing them, the only Pi runs I had done were two container smoke checks (one Codex call and one Jev classification) and a 16-call cache probe on the Codex login (`research/observed/`). None of those runs was a task run.
 
@@ -18,7 +18,9 @@ All three probabilities are low, for different reasons. S1 needs two rare events
 
 The first version of this file (commit `bdb44fd`) predicted a different set of four scenarios: a $3 cost ceiling, a Codex effort update, price sheets that disagree, and an injected ticket. That set was dropped because Sim Hours can plant only the faults its published components declare, and those four could not be simulated faithfully. This version replaces it. I have kept the reasoning about my plugin where it still applies, notably the use of `request.messages`, the cache probe and Pi's usage normalisation.
 
-On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (an extension rewriting the prompt head, P = 0.04), could not pass Sim Hours admission: the simulator has no action that brings a lost prompt cache back, so its oracle could never repair it. The new S2 keeps the cause in Pi's extension layer, but its failure can be repaired in the simulator. I wrote it before any task run, like the rest of this file.
+On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (an extension rewriting the prompt head, P = 0.04), could not pass Sim Hours admission: the simulator has no action that brings a lost prompt cache back, so its oracle could never repair it. The new S2 keeps the cause in Pi's extension layer, but its failure can be repaired in the simulator. Unlike the rest of this file, I wrote it after the tuning runs of 9 December (three tasks: markdownify-200, black-4952, isort-2491, one run per configuration) and before the held-out runs. The tuning runs are part of the evidence below, so its probability is not independent of them.
+
+Between 8 and 9 December the plugin changed while it was tuned: policy 0.1.0 became 0.3.0 (separate engine bars for moving down and up, 0.85 and 0.3; the `notMidFix` rule; lower effort when calls run slow), and a `delegate` tool now sends written sub-tasks to a separate Pi process. None of this touches S1's path (features from `request.messages`, `floorFor`, no floor in `RouterState`) or S3's (accounting reads only Pi's `cacheRead`), so I left their probabilities as written. The delegate tool does open a related floor gap that none of the three tests counts: a sub-task's tier is set once, from the paths its spec names (`src/delegate.ts` lines 29–32 and 55), and the child runs with `--no-extensions`, so an `edit` sub-task whose spec never names `payments/` runs on the cheap tier even if it edits files there. It is listed here rather than folded into S1, whose test needs a compaction.
 
 ## S1. The floor that forgot payments (0.03)
 
@@ -47,6 +49,7 @@ On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (
 **Why it is unlikely in my runs:**
 - Harbor's adapter (`harbor/pi_routed.py`) ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY`, and my run scripts do not set it either.
 - I install no other extension, so nothing else in the container writes a policy file.
+- Observed: all six `plugin_loaded` records from the 9 December tuning runs load `/installed-agent/routed-harness/policy.yaml`, the shipped file, and none of those tasks touched a floored path (Harbor job output in `jobs/`, which is not committed).
 - As with S1, a task must also touch a floored path, and few SWE-rebench repositories have one.
 - The remaining 0.01 covers a mistake of my own between now and the runs, such as a `ROUTE_POLICY` left in a shell, and the test's second branch catching a path-shape miss that I have not foreseen.
 
