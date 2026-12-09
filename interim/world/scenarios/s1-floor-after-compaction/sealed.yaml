@@ -25,7 +25,7 @@ answer_key:
     description: Compaction moved the touched paths into summary text that the plugin does not read, so it finds
       no protected path
     evidence_ids:
-    - ev-routing
+    - ev-trace
     - ev-pibox
   diagnostic_evidence_ids:
   - ev-routing

@@ -26,9 +26,9 @@ Sim fault: `routed-harness.policy_field_renamed`. In the simulation, the field t
 
 ## S2. The floor the image moved (cause: Pi, through an extension in the pi-box image)
 
-Sim fault: `routed-harness.policy_field_renamed`, the same fault as S1, for a different cause. In the world, the pi-box image's `copperline-context` 0.4 extension writes a platform policy file into each container and sets `ROUTE_POLICY` to it. That file stores each floor under `min_tier`, and the simulated plugin reads `floor`, so it applies no floor. Two simplifications:
+Sim fault: `routed-harness.policy_field_renamed`, the same fault as S1, for a different cause. In the world, the pi-box image's `copperline-context` 0.4 extension writes a platform policy file into each container, sets `ROUTE_POLICY` to it and reloads extensions in every running Pi session, so each routing plugin starts again and loads that file (the world's `kb-trace-sessions` shows the `plugin_loaded` lines with `reason reload`). That file stores each floor under `min_tier`, and the simulated plugin reads `floor`, so it applies no floor. Two simplifications:
 - In the real plugin, a floor without `minTier` fails loudly when the policy loads. The silent version of the same mistake is a floors list whose paths are written in another shape. For example, absolute paths such as `/srv/repo/payments/` never match the relative paths the agent touches, so `floorFor` returns null.
-- `copperline-context` is the world's extension, not a real one. Pi does let an extension, or the container it ships in, set the environment the plugin starts in.
+- `copperline-context` is the world's extension, not a real one. Pi does let an extension, or the container it ships in, set the environment the plugin starts in, and an extension command can reload extensions (`ctx.reload`; `session_start` then fires with `reason: "reload"`).
 
 | Mechanism | Where | Kind |
 |---|---|---|
@@ -36,19 +36,20 @@ Sim fault: `routed-harness.policy_field_renamed`, the same fault as S1, for a di
 | `validatePolicy` rejects a floor whose `minTier` is not a tier, so a missing key stops the plugin loading instead of dropping the floor | Plugin source, `src/policy.ts` line 25 | Source |
 | `floorFor` applies a floor only when `/` plus a touched path contains `/` plus a floors path; paths are compared as written (backslashes aside), so another path shape matches nothing and the floor is null | Plugin source, `src/policy.ts` lines 37–44; `src/features.ts` line 54 | Source |
 | The decision record carries `floorTier`, and `plugin_loaded` records the `policyPath` in use, so both versions show in `traces/` | Plugin source, `src/index.ts` line 105; `src/policy.ts` lines 107 and 237 | Source |
-| Harbor's adapter ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY` | `harbor/pi_routed.py` (`SHIP`, staging in `install`) | Source |
+| Harbor's adapter ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY` | `harbor/pi_routed.py` (`SHIP`, staging in `configure`, line 56) | Source |
 | Pi loads an extension as a factory that runs inside Pi's own process, so the process environment (including `ROUTE_POLICY`) is whatever the container and launcher set | **Pi extensions** (`docs/extensions.md` lines 186–213); `research/research-pi.md` | Documented |
+| `/reload` and the command context's `reload` reload extensions; `session_start` carries `reason: "reload"`, and the plugin writes `plugin_loaded` (with `policyPath`) on every `session_start` | **Pi extensions** (`docs/extensions.md` lines 9, 383–393, 451–479); `research/research-pi.md` lines 138, 154, 236; plugin source `src/index.ts` lines 102–105 | Documented / Source |
 
 ## S3. The cache that vanished from the bill (cause: provider)
 
-Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two shapes v1 `cached_tokens` and v2 `cache_read_tokens`. Real providers differ the same way under other names, as the first rows show.
+Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two shapes v1 `cached_tokens` and v2 `cache_read_tokens`. The world's docs use real names instead: the usage export moves cached input from a top-level `cached_tokens` (Chat Completions style) to `input_tokens_details.cached_tokens` (Responses style). Pi reads the response in either shape, and the meter reads only the top-level field. The world's `kb-usage-sample` follows one request through all three records. Real providers differ the same way, as the first rows show.
 
 | Mechanism | Where | Kind |
 |---|---|---|
-| OpenAI's Responses API reports `usage.input_tokens_details.cached_tokens` (and `cache_write_tokens`); OpenAI-style Chat Completions report `usage.prompt_tokens_details.cached_tokens` | **Prompt caching prices B**; `research/research-providers.md` lines 134, 326 | Documented |
+| OpenAI's Responses API reports `usage.input_tokens_details.cached_tokens` (and `cache_write_tokens`); OpenAI-style Chat Completions report `usage.prompt_tokens_details.cached_tokens` | **Prompt caching prices B**; `research/research-providers.md` line 134 (OpenAI); line 326 is xAI's OpenAI-compatible API, which uses the same two fields | Documented |
 | DeepSeek reports `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens` | DeepSeek pricing (KV cache guide); `research/research-providers.md` line 221 | Documented |
 | Other providers use `cache_read_input_tokens` (Anthropic-style), top-level `cached_tokens`, or `prompt_tokens_details.cached_tokens` | `research/research-providers.md` lines 245, 261, 279, 305 | Documented |
-| OpenRouter reports `prompt_tokens_details.cached_tokens` and `cache_write_tokens`, plus the billed `usage.cost` | OpenRouter usage accounting; `research/research-providers.md` line 356 | Documented |
+| OpenRouter reports `prompt_tokens_details.cached_tokens` and `cache_write_tokens`, plus the billed `usage.cost` | OpenRouter usage accounting; `research/research-providers.md` lines 356–357 | Documented |
 | Pi normalises these shapes to one `usage.cacheRead`: Responses reads `input_tokens_details.cached_tokens`; Chat Completions tries `prompt_tokens_details.cached_tokens`, then `prompt_cache_hit_tokens`, then `cached_tokens` | Pi source, `pi-ai/dist/api/openai-responses-shared.js` (usage block) and `openai-completions.js` line 1128; `research/research-pi.md` Q7 | Source |
 | Harbor's Pi agent takes `cached_tokens = cacheRead` from the session file, and its cost from Pi's `usage.cost.total` | **Harbor agents**; `research/research-harbor.md` (`pi.py:795-837`) | Source |
 | The plugin's receipts and traces read only Pi's normalised `usage.cacheRead` | Plugin source, `src/index.ts` (`message_end`) | Source |

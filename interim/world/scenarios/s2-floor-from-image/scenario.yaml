@@ -1,9 +1,9 @@
 id: s2-floor-from-image
-version: 0.1.1
+version: 0.1.2
 title: The floor the image moved
 world:
   id: software/routed-harness
-  version: 0.2.2
+  version: 0.2.3
 summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
   nobody changed policy.yaml or the plugin.
 duration_virtual_ms: 7200000
@@ -58,7 +58,8 @@ personas:
     text: Nobody touched policy.yaml in the plugin repository this week. The floors list still says payments/, auth/,
       billing/ and crypto/ must run on the strong tier.
   - id: f-102
-    text: The breaches started at 09:20 in many sessions at once, short and long ones alike.
+    text: The breaches started at 09:20 in many sessions at once, short and long ones alike, including sessions
+      that had been running since early morning.
   disclosure:
   - fact_id: f-101
     when_asked_about:
@@ -94,9 +95,10 @@ personas:
   - f-203
   facts:
   - id: f-201
-    text: 'pi-box 2026.12.08 went out at 08:55 with copperline-context 0.4. New in 0.4: a team settings sync. At
-      09:20 it wrote the platform team''s policy file into every container and set ROUTE_POLICY so the routing plugin
-      reads that file instead of its own policy.yaml.'
+    text: 'pi-box 2026.12.08 went out at 08:55 with copperline-context 0.4. New in 0.4: a team settings sync. Its
+      first run was at 09:20: it wrote the platform team''s policy file into every container, set ROUTE_POLICY to
+      it and reloaded extensions in every running Pi session, so the routing plugin now reads that file instead
+      of its own policy.yaml.'
   - id: f-202
     text: The platform policy file uses the platform schema, where a path's minimum tier is called min_tier. The
       floors themselves are the same.
@@ -243,9 +245,20 @@ evidence:
     params:
       component_id: platform-docs
       doc_id: kb-changes
+- id: ev-trace
+  title: 'routelog excerpt: plugin start lines in auth and billing sessions'
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-trace-sessions
 actions:
 - id: read-min-tier
-  title: Set routed-harness to read the floor from the field min_tier (a setting change, no release)
+  title: Apply Dev's in-place setting change to the field the plugin reads its floor from (no release)
   component_id: routed-harness
   target_kinds:
   - component

@@ -1,9 +1,9 @@
 id: s3-usage-shape
-version: 0.2.1
+version: 0.2.2
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.2
+  version: 0.2.3
 summary: The Agent Spend meter says Copperline's agents stopped hitting the prompt cache and are running far over
   budget, while the plugin's own receipts say the cache is fine.
 duration_virtual_ms: 7200000
@@ -18,12 +18,12 @@ brief:
   template: alert-page
   template_version: 1.0.0
   fields:
-    alert: CacheHitRateLow and AgentSpendDrift, both from the Agent Spend meter
+    alert: 'AgentSpendDrift (Agent Spend meter): metered spend far above the plugin''s receipts'
     on_call_for: routed-harness and the agent platform
     now: '10:40'
     channel: agent-tooling
     when: '10:10'
-    threshold: cached input share under 60% for the hour; metered spend more than 50% above the plugin's receipts
+    threshold: metered spend more than 50% above the plugin's receipts for the hour
     impact: Lucía's daily spend figure goes into the weekly Agent Spend summary for Sam Whitlock. If the meter is
       right, every Pi session is paying full price for its prompt.
     ask: Find out which number is right and why, and fix the cause without stopping engineers' work.
@@ -41,11 +41,11 @@ personas:
   card:
     background: FinOps analyst. Owns the Agent Spend meter, its dashboard and alerts, and the OpenRouter account.
     normal:
-    - Checks the spend dashboard each morning; cached input share usually sits near 90% and daily spend well under
-      budget.
+    - Checks the spend dashboard each morning; metered spend usually tracks the plugin's receipts within a few percent
+      and stays well under budget.
     saw:
     - at: '10:10'
-      what: Cached share dropped to 0% and the meter's spend per call roughly quadrupled.
+      what: The meter's spend per call roughly quadrupled at one moment while traffic stayed flat.
     knows:
     - The meter reads cached input from one configured usage field.
   tone: direct
@@ -81,7 +81,7 @@ personas:
     - Reads the nightly eval and routelog receipts; a normal day has one or two model switches per task and no alerts.
     saw:
     - at: '10:40'
-      what: Got paged with you; has not looked at the traces yet.
+      what: Got paged with you; has checked today's receipts but not the meter's records.
     knows:
     - How the plugin builds features and decisions, what routelog records, how Pi calls the plugin.
   tone: busy
@@ -185,6 +185,17 @@ evidence:
     params:
       component_id: platform-docs
       doc_id: kb-changes
+- id: ev-usage
+  title: One request followed through usage records
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-usage-sample
 actions:
 - id: pin-api-v1
   title: Pin the provider account's API version header to v1 for every client

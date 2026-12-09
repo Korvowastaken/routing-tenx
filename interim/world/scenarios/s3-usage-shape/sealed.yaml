@@ -12,20 +12,21 @@ answer_key:
     mechanism: usage_fields_renamed
   milestones:
   - id: m-1
-    description: The meter's cached input share fell to 0% and its spend jumped at one moment, while traffic and
-      the tier mix did not change
+    description: The meter's spend jumped at one moment while traffic and the tier mix did not change
     evidence_ids:
     - ev-spend
     - ev-runners
   - id: m-2
-    description: The provider switched its answers to API v2, whose usage names cached input cache_read_tokens
+    description: The provider switched the account to API v2, whose usage records put cached input in a different
+      field (cache_read_tokens in the simulator; input_tokens_details.cached_tokens in the world's records)
     evidence_ids:
     - ev-provider
+    - ev-usage
   - id: m-3
     description: The meter reads only cached_tokens, so it prices cached input at the full rate; the cache itself
       is fine
     evidence_ids:
-    - ev-provider
+    - ev-usage
     - ev-spend
     - ev-prices
   diagnostic_evidence_ids:

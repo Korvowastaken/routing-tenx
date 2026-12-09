@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.2
+version: 0.2.3
 domain: software
 title: Copperline agent platform
 components:
@@ -330,6 +330,9 @@ components:
       - 'Pi 1.8.0 runs only inside the pi-box dev container. Extensions in the image: routed-harness and copperline-context.'
       - copperline-context adds team context (repo, branch, ticket) to the system prompt through Pi's context_with_system
         hook, which runs before every model request.
+      - 'copperline-context 0.4 (image 2026.12.08) adds a team settings sync: when it runs it writes the platform team''s
+        settings into the container, sets ROUTE_POLICY for the routing plugin to the platform policy file, and reloads extensions
+        in every running Pi session (Pi''s reload) so the new settings take effect without a restart.'
       - 'Pi compacts a session when its context nears the routed model''s window (gpt-6.2-sol: 500,000 tokens): older turns
         become a summary and only recent turns stay verbatim.'
       - 'Rollback: pin the previous pi-box image tag; Maya approves image releases. A restart recreates every running container.'
@@ -360,6 +363,73 @@ components:
       - 'Wed 9 Dec 13:55 - policy.yaml PR #412 opened by Aisha: add ledger/ to the payments floor. Review pending, not merged,
         not released.'
       - Wed 9 Dec 14:05 - agent-eval nightly config moved to Harbor 0.28.0 (no change to production sessions).
+    - id: kb-trace-ledger
+      title: 'routelog excerpt: Priya Nair''s ledger session (Wed 9 Dec)'
+      kind: note
+      owner: Dev Raman
+      updated: '2026-12-09'
+      keywords:
+      - routelog
+      - trace
+      - decision
+      - priya
+      - ledger
+      - session
+      lines:
+      - '13:58:41 decision call 212: rule stay, to strong (gpt-6.2-sol, medium), floorTier strong, features.pathsTouched [payments/ledger/reconcile.py,
+        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], why: The agent touched a protected path (payments/ledger/reconcile.py,
+        ...): strong is the lowest tier allowed.'
+      - '14:00:07 compaction: reason threshold, note: cache ledger cleared.'
+      - '14:03:55 decision call 213: rule stay, to strong, floorTier null, features.pathsTouched [], quiet calls 1.'
+      - '14:06:12 decision call 215: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
+        [], why: Quiet for 3 calls and the switch pays back in 2 call(s): move down to cheap.'
+      - '14:10:30 decision call 218: rule stay, to cheap, floorTier null, features.pathsTouched [].'
+      - The session's last 20 edits before 14:00 were all under payments/ledger/. The summary message written at 14:00:07
+        lists them under <modified-files>.
+    - id: kb-trace-sessions
+      title: 'routelog excerpt: plugin start lines, auth and billing sessions (Tue 8 Dec)'
+      kind: note
+      owner: Dev Raman
+      updated: '2026-12-08'
+      keywords:
+      - routelog
+      - trace
+      - plugin_loaded
+      - policy
+      - sessions
+      - reload
+      lines:
+      - '08:41:12 session 3f1c (billing) plugin_loaded: reason startup, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml,
+        policyVersion 0.1.0.'
+      - '09:20:04 session 3f1c (billing) plugin_loaded: reason reload, policyPath /home/dev/.copperline/platform/policy.yaml,
+        policyVersion platform-2026.12.'
+      - '09:20:05 session 8a20 (auth) plugin_loaded: reason reload, policyPath /home/dev/.copperline/platform/policy.yaml,
+        policyVersion platform-2026.12.'
+      - '09:27:40 session 8a20 (auth) decision call 41: rule step-down, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
+        auth/session/refresh.py].'
+      - '09:31:02 session 3f1c (billing) decision call 77: rule stay, to cheap, floorTier null, features.pathsTouched [billing/invoices/proration.py].'
+    - id: kb-usage-sample
+      title: One request followed through usage records (Wed 9 Dec, 10:32)
+      kind: note
+      owner: Lucía Ferreira
+      updated: '2026-12-09'
+      keywords:
+      - usage
+      - request
+      - receipt
+      - meter
+      - cached
+      - fields
+      lines:
+      - Request 01a25b0c from session 77d2 on gpt-6.2-sol, 10:32:18.
+      - 'Provider usage export record (the account''s default became API v2 at 10:10): input_tokens 60000, input_tokens_details.cached_tokens
+        54000, output_tokens 1500. The record has no top-level cached_tokens field.'
+      - 'Pi usage line in routelog, read from the response itself: input 6000, cacheRead 54000, output 1500.'
+      - 'Plugin receipt for session 77d2 so far: 90% of prompt tokens read from cache.'
+      - 'Agent Spend meter, which reads the usage export: cached_tokens not present, read as 0; all 60000 input tokens priced
+        at the full input rate.'
+      - 'The same request type at 09:55, while the account was on API v1: the export record carried a top-level cached_tokens
+        54000, and the meter priced those tokens at the cached rate.'
     ports:
     - id: out
       direction: out

@@ -22,7 +22,7 @@ On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (
 
 Between 8 and 9 December the plugin changed while it was tuned: policy 0.1.0 became 0.3.0 (separate engine bars for moving down and up, 0.85 and 0.3; the `notMidFix` rule; lower effort when calls run slow), and a `delegate` tool now sends written sub-tasks to a separate Pi process. None of this touches S1's path (features from `request.messages`, `floorFor`, no floor in `RouterState`) or S3's (accounting reads only Pi's `cacheRead`), so I left their probabilities as written. The delegate tool does open a related floor gap that none of the three tests counts: a sub-task's tier is set once, from the paths its spec names (`src/delegate.ts` lines 29–32 and 55), and the child runs with `--no-extensions`, so an `edit` sub-task whose spec never names `payments/` runs on the cheap tier even if it edits files there. It is listed here rather than folded into S1, whose test needs a compaction.
 
-On 9 December, after the tuning runs and before the held-out runs, I revised S1 from 0.03 to 0.02 and S3 from 0.08 to 0.05, using what those runs showed (section "What the tuning runs showed", below). S2 was already written with them. The earlier numbers are in commit `bb4464b`.
+On 9 December, after the tuning runs and before the held-out runs, I revised S1 from 0.03 to 0.02 and S3 from 0.08 to 0.05, using what those runs showed (section "What the tuning runs showed", below). S2 was already written with them. The earlier numbers are in commit `bb4464b`. Because these two revisions use the tuning runs, they should be scored on the held-out runs only.
 
 ## What the tuning runs showed (9 December)
 
@@ -48,12 +48,13 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 - Compaction must happen at all. Pi compacts when the context exceeds the window of the model the request is routed to, minus 16,384 reserve tokens. That is about 484,000 tokens on `gpt-6.2-sol` (window 500,000 in Pi's catalog) and about 1,032,000 on DeepSeek V4.1 Flash (1,048,576). I expect SWE-rebench tasks to stay well under that. An overflow error would also trigger a compaction, but it comes from the same limits.
 - The task must also touch a floored path (`payments/`, `auth/`, `billing/`, `crypto/`) before the cut, and then step down afterwards. Few SWE-rebench repositories have such paths, and a step down still needs 3 quiet calls and a payback within 8 calls.
 - Both of these are rare, and they must happen together.
+- One other route to a cheap answer after compaction: once a task has spent its $3.00 ceiling, the ceiling rule moves it to the cheapest tier the floor allows, without the quiet-call and payback checks (`policy.ts` lines 200–207). With the floor lost, that is the cheap tier. It still needs the compaction, so the test above counts it.
 - Observed in the tuning runs: no compaction in 14 sessions (largest context 67,594 tokens), and no Best trace touched a floored path. Held-out tasks are similar SWE-rebench tasks, so I lowered this from 0.03 to 0.02. I kept it above 0.01 because the held-out set has more tasks and a few may run much longer.
 - A and B cannot show it, because they have no router.
 
 ## S2. The floor the image moved (0.01)
 
-**It happened if:** in any Best trace, either the `plugin_loaded` record's `policyPath` is not the `policy.yaml` shipped with the extension, or a `decision` has `floorTier: null` while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/` and no `compaction` record comes before it in that trace. The compaction condition keeps S1 from counting here.
+**It happened if:** in any Best trace, a `decision` has `floorTier: null` and a `to.tier` below strong while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/`, and no `compaction` record comes before it in that trace. A `plugin_loaded` record whose `policyPath` is not the shipped `policy.yaml` does not count on its own: a different policy file that still floors those paths is harmless. The compaction condition keeps S1 from counting here.
 
 **Why the mechanism is real in my plugin:**
 - `src/index.ts` (line 46) loads the policy from `ROUTE_POLICY` when that variable is set, so whatever sets up the environment Pi runs in can swap the policy without touching the plugin.
@@ -69,13 +70,14 @@ Fourteen Pi sessions from the smoke, tuning and rehearsal runs (rehearsals of th
 
 ## S3. The cache that vanished from the bill (0.05)
 
-**It happened if:** in any A, B or Best run, Pi reports `cacheRead: 0` for a call that the provider's own billing record shows as served partly from cache. The billing record is OpenRouter's generation record or activity export (cached tokens or a cache discount above zero), or the Codex backend's usage. Equivalently, the task's cache-hit rate in `runs/` or the receipt is 0% while the provider's own record shows cached tokens for the same calls.
+**It happened if:** in any A, B or Best run, there is a call where Pi's session file records `cacheRead: 0` and the provider's own record for the same request shows cached tokens or a cache discount above zero. The provider record is OpenRouter's generation record or activity export, matched by generation id, or the Codex backend's usage for that response. A call with no matched provider record cannot be scored either way and is left out. In A and B this is a Pi or provider failure that only my accounting would inherit; in Best it is the same failure on routed calls.
 
 **Why it is unlikely in my runs:**
 - None of my cost accounting reads a provider-specific field. The plugin's receipts and traces read Pi's normalised `usage.cacheRead` (`src/index.ts`, `message_end`). Harbor's Pi agent sets `cached_tokens = cacheRead` from the session file (`research/research-harbor.md`, `pi.py:795-837`). The summariser I will write for `RESULTS.md` will read only those same fields, and I am committing to that here. So a renamed provider field can only reach my numbers through Pi's own parsing.
 - Pi parses all the known shapes. The Responses API path reads `input_tokens_details.cached_tokens` and `cache_write_tokens` (`openai-responses-shared.js`). The Chat Completions path reads `prompt_tokens_details.cached_tokens`, then DeepSeek's `prompt_cache_hit_tokens`, then a top-level `cached_tokens` (`openai-completions.js` line 1128).
 - Observed: on the Codex login, Pi reported cache reads correctly (11,008 to 11,264 tokens per call in the probe).
 
+- Observed in the delegate smoke test committed in `research/observed/delegate-smoke-20261209.jsonl`: both DeepSeek calls through OpenRouter carried `cacheRead` (1,664 and 1,792 tokens).
 - Observed in the tuning runs: the cheap tier through OpenRouter reported cache reads on 197 of 204 DeepSeek calls, so Pi parses the shape OpenRouter returned. This was the part I had not observed when I first wrote 0.08, so I lowered it to 0.05.
 
 **Why it is not lower:**

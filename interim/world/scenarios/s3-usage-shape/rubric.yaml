@@ -29,6 +29,9 @@ oracle_trajectory:
     evidence_id: ev-provider
 - tool: read_evidence
   args:
+    evidence_id: ev-usage
+- tool: read_evidence
+  args:
     evidence_id: ev-prices
 - tool: ask_person
   args:
@@ -46,6 +49,10 @@ oracle_trajectory:
   args:
     finding_id: finding-1
     evidence_id: ev-provider
+- tool: cite
+  args:
+    finding_id: finding-1
+    evidence_id: ev-usage
 - tool: submit_finding
   args:
     finding_id: finding-1

@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.2
+version: 0.2.3
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.2
+  version: 0.2.3
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -94,8 +94,9 @@ personas:
   - f-202
   facts:
   - id: f-201
-    text: Just before it went cheap, Pi said it was compacting the conversation. After that /route why said 'no
-      protected path touched' even though every edit in the last two hours was under payments/.
+    text: Just before it went cheap, Pi said it was compacting the conversation. A few calls later /route why showed
+      a step down to the cheap tier because the session had been quiet, with no protected path mentioned, even though
+      every edit in the last two hours was under payments/.
   - id: f-202
     text: The ticket text said 'small reconciliation fix', nothing about model choice.
   disclosure:
@@ -216,9 +217,20 @@ evidence:
     params:
       component_id: platform-docs
       doc_id: kb-changes
+- id: ev-trace
+  title: 'routelog excerpt: Priya''s ledger session'
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-trace-ledger
 actions:
 - id: hotfix-plugin
-  title: 'Ship plugin hotfix 0.1.1: also take protected paths from the compaction summary''s file lists'
+  title: Ship plugin hotfix 0.1.1 (Dev's prepared fix to how the plugin finds protected paths)
   component_id: routed-harness
   target_kinds:
   - component
