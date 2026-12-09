@@ -53,7 +53,8 @@ Sim fault: `model-providers.usage_fields_renamed`. The simulation calls the two 
 | Harbor's Pi agent takes `cached_tokens = cacheRead` from the session file, and its cost from Pi's `usage.cost.total` | **Harbor agents**; `research/research-harbor.md` (`pi.py:795-837`) | Source |
 | The plugin's receipts and traces read only Pi's normalised `usage.cacheRead` | Plugin source, `src/index.ts` (`message_end`) | Source |
 | The Codex login reports cache reads correctly but never reports cache-write tokens, although OpenAI documents `cache_write_tokens` | Observed probe 2026-12-08 (cacheWrite 0 on all 16 calls) | **Observed** |
-| How each OpenRouter host for DeepSeek V4.1 Flash reports cached tokens | not checked: the cheap tier is blocked until the OpenRouter credit is added | **Unverified** |
+| Through OpenRouter, Pi reported `cacheRead > 0` on 197 of 204 DeepSeek V4.1 Flash calls; 5 of the 7 misses were a session's first DeepSeek call | Tuning runs 2026-12-09 (Pi session files in `jobs/`, not committed) | **Observed** |
+| Whether every OpenRouter host for DeepSeek reports cached tokens the same way; 2 mid-session misses not yet compared with OpenRouter's billing record | not checked | **Unverified** |
 
 ## Mechanisms the world relies on
 
