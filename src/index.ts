@@ -236,7 +236,8 @@ export default function (pi: ExtensionAPI) {
       "review (read-only: check a change or plan for mistakes). The router picks the model. Returns the sub-agent's report.",
     promptSnippet: "Hand a self-contained sub-task (search, edit or review) to a separate agent that sees only a written spec",
     promptGuidelines: [
-      "Use delegate for side work whose result you can state in a few lines, such as finding where something is defined across many files; the spec must name the files, the goal and what to report, because the sub-agent sees nothing else.",
+      "When you need to find where something is defined or used across several files, or how a part of the code works, prefer delegate with kind search: it runs on a cheaper model in a fresh context and returns only the answer, which keeps this conversation short and cheap.",
+      "A delegate spec must name the files or directories, the goal and what to report, because the sub-agent sees nothing else.",
       "Do not use delegate for the main fix itself or for anything you could do in one or two tool calls.",
     ],
     parameters: Type.Object({
