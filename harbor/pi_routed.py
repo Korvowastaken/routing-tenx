@@ -8,6 +8,7 @@ Harbor 0.28.0, Pi 1.8.0. Run from the repo root:
 Options (--ak):
   route_engine    rules | jev                 (default rules)
   route_off       true to route every call to the pinned model
+  route_delegate  false to hide the delegate tool (the second routing level)
   auth_file       host path of a Pi auth.json holding subscription logins (Codex, OpenRouter).
                   Copied into the container only; never into runs/ or traces/.
   pi_settings     JSON for ~/.pi/agent/settings.json (default turns cache warming off)
@@ -37,6 +38,7 @@ class PiRoutedOptions(PiOptions):
     route_enabled: bool = True
     route_engine: str = "jev"
     route_off: bool = False
+    route_delegate: bool = True
     auth_file: str | None = None
     pi_settings: dict[str, Any] = Field(default_factory=lambda: {"cacheWarming": "off"})
 
@@ -83,6 +85,7 @@ class PiRouted(Pi):
                     {
                         "engine": self.options.route_engine,
                         "off": self.options.route_off,
+                        "delegate": self.options.route_delegate,
                         "traceDir": "/logs/agent/route",
                     }
                 )

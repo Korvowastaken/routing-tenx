@@ -67,3 +67,16 @@ signals:
   failingTestRuns: 2          # the last N test runs had failures
   sameFileEdits: 3            # the same file edited N times in the last 6 edits
   callsWithoutProgress: 6     # N calls with no edit and no new passing test
+
+# Second routing level: the `delegate` tool. The agent hands a sub-task to a separate Pi
+# process that sees only a written spec, never the parent's conversation. A sub-task always
+# starts with an empty cache, so starting it on a cheaper model costs no cache rewrite.
+# Floors still apply: a spec that names a protected path runs at the floor tier or above.
+delegate:
+  enabled: true
+  byKind:
+    search: { tier: cheap, effort: low }      # read-only: find code, explain how something works
+    edit:   { tier: cheap, effort: medium }   # a small change the spec fully describes
+    review: { tier: strong, effort: medium }  # read-only: check a diff or plan for mistakes
+  maxPerTask: 4
+  timeoutSeconds: 600

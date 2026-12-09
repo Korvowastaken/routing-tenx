@@ -7,6 +7,7 @@
 //   ROUTE_ENGINE                 rules (default) | jev
 //   ROUTE_OFF=1                  off switch: every call goes to the policy's pinned model
 //   ROUTE_TRACE_DIR              where traces and receipts go (default ./traces)
+//   ROUTE_DELEGATE=0             hide the delegate tool (the second routing level)
 // A route.json next to package.json ({engine, off, traceDir}) sets the same defaults; the
 // Harbor adapter writes one. Environment variables win over it.
 
@@ -20,7 +21,9 @@ import { rulesEngine } from "./engines/rules.ts";
 import { extractFeatures, type PiMessage } from "./features.ts";
 import { decide, loadPolicy, loadPrices } from "./policy.ts";
 import { TraceWriter } from "./trace.ts";
-import type { Advice, Decision, Engine, ModelPrices, RouterState } from "./types.ts";
+import { Type } from "typebox";
+import { DELEGATE_KINDS, childArgs, routeDelegate, runChild } from "./delegate.ts";
+import type { Advice, Decision, DelegateKind, Engine, ModelPrices, RouterState } from "./types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -35,13 +38,14 @@ interface CallRecord {
   usage: { input: number; cacheRead: number; cacheWrite: number; output: number };
   listUsd: number;
   pinnedUsd: number; // the same tokens priced at the pinned model, for the receipt
+  delegate?: boolean; // made by a delegate child process, not the main session
 }
 
 export default function (pi: ExtensionAPI) {
   const policyPath = process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml");
   const policy = loadPolicy(policyPath);
   const prices = loadPrices(process.env.ROUTE_PRICES ?? join(ROOT, "prices.yaml"));
-  const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string; subscriptionProviders?: string[] } =
+  const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string; subscriptionProviders?: string[]; delegate?: boolean } =
     existsSync(join(ROOT, "route.json")) ? JSON.parse(readFileSync(join(ROOT, "route.json"), "utf8")) : {};
   const traceDir = process.env.ROUTE_TRACE_DIR ?? fileCfg.traceDir ?? join(process.cwd(), "traces");
 
@@ -72,6 +76,7 @@ export default function (pi: ExtensionAPI) {
   let trace: TraceWriter | undefined;
   let lastDecision: Decision | undefined;
   let switches = 0;
+  let delegations = 0;
   const calls: CallRecord[] = [];
 
   const pricesFor = (model: string): ModelPrices | undefined => {
@@ -187,6 +192,8 @@ export default function (pi: ExtensionAPI) {
       off,
       calls: calls.length,
       switches,
+      delegations,
+      delegateCalls: calls.filter((c) => c.delegate).length,
       byModel,
       listUsd,
       pinnedSameTokensUsd: pinnedUsd,
@@ -199,13 +206,64 @@ export default function (pi: ExtensionAPI) {
   function receiptText(r: ReturnType<typeof receipt>): string {
     const lines = [
       `Route receipt (policy ${r.policyVersion}, engine ${r.engine}${r.off ? ", router OFF" : ""})`,
-      `${r.calls} calls, ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)}, paid per token $${r.paidUsd.toFixed(4)} (router's own calls $${r.routerUsd.toFixed(4)}; ${[...subscription].join(", ")} on subscription)`,
+      `${r.calls} calls (${r.delegateCalls} in ${r.delegations} sub-tasks), ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)}, paid per token $${r.paidUsd.toFixed(4)} (router's own calls $${r.routerUsd.toFixed(4)}; ${[...subscription].join(", ")} on subscription)`,
       ...Object.entries(r.byModel).map(([m, b]) =>
         `  ${m}: ${b.calls} calls, $${b.listUsd.toFixed(4)}, cache read ${b.cacheRead}, cache write ${b.cacheWrite}, output ${b.output}`),
       `Same tokens on the pinned model ${policy.pinnedModel}: $${r.pinnedSameTokensUsd.toFixed(4)}`,
     ];
     return lines.join("\n") + "\n";
   }
+
+  // Second routing level: hand a written sub-task to a separate Pi on the model the policy picks.
+  const delegateOn = policy.delegate?.enabled && (process.env.ROUTE_DELEGATE ?? (fileCfg.delegate === false ? "0" : "1")) !== "0";
+  if (delegateOn) pi.registerTool({
+    name: "delegate",
+    label: "Delegate",
+    description:
+      "Hand a self-contained sub-task to a separate agent that sees only your spec, not this conversation. " +
+      "kind: search (read-only: find code, explain how something works), edit (a small change the spec fully describes), " +
+      "review (read-only: check a change or plan for mistakes). The router picks the model. Returns the sub-agent's report.",
+    promptSnippet: "Hand a self-contained sub-task (search, edit or review) to a separate agent that sees only a written spec",
+    promptGuidelines: [
+      "Use delegate for side work whose result you can state in a few lines, such as finding where something is defined across many files; the spec must name the files, the goal and what to report, because the sub-agent sees nothing else.",
+      "Do not use delegate for the main fix itself or for anything you could do in one or two tool calls.",
+    ],
+    parameters: Type.Object({
+      kind: Type.Union(DELEGATE_KINDS.map((k) => Type.Literal(k))),
+      spec: Type.String({ description: "Everything the sub-agent needs: goal, files, constraints, and what to report back" }),
+      files: Type.Optional(Type.Array(Type.String(), { description: "Files the sub-task is about" })),
+    }),
+    async execute(_id: string, params: { kind: DelegateKind; spec: string; files?: string[] }, signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
+      const route = routeDelegate(policy, params.kind, params.spec, params.files ?? [], { off, done: delegations });
+      trace?.write("delegate_route", { subtask: params.kind, specChars: params.spec.length, files: params.files ?? [], ...route });
+      if (!route.ok) return { content: [{ type: "text", text: `Not delegated: ${route.why}` }], details: { route } };
+      delegations++;
+      if (ctx.hasUI) ctx.ui.notify(`router: sub-task (${params.kind}) → ${route.tier} ${route.model}/${route.effort}`, "info");
+      const tier = route.tier;
+      let listUsd = 0;
+      const res = await runChild(childArgs(route, params.kind, params.spec), ctx.cwd, policy.delegate.timeoutSeconds * 1000, signal, (m) => {
+        const full = `${m.provider}/${m.model}`;
+        const usage = { input: m.usage.input ?? 0, cacheRead: m.usage.cacheRead ?? 0, cacheWrite: m.usage.cacheWrite ?? 0, output: m.usage.output ?? 0 };
+        const p = pricesFor(full);
+        const pp = pinnedPrices();
+        const usd = p ? actualCost(p, usage) : (m.usage.cost?.total ?? 0);
+        listUsd += usd;
+        spentUsd += usd;
+        calls.push({ model: full, tier, usage, listUsd: usd, pinnedUsd: pp ? actualCost(pp, usage) : usd, delegate: true });
+        trace?.write("usage", { model: full, tier, delegate: true, usage, listUsd: usd, piCostUsd: m.usage.cost?.total });
+        try {
+          pi.appendUsage({ kind: "subagent", provider: m.provider, model: m.model, usage: m.usage, note: `delegate ${params.kind}` } as any);
+        } catch {}
+      });
+      trace?.write("delegate_end", { subtask: params.kind, model: route.model, status: res.status, turns: res.turns, listUsd, durationMs: res.durationMs,
+        stderrTail: res.status === "completed" ? undefined : res.stderr.slice(-1500) });
+      const out = res.output.length > 12_000 ? res.output.slice(0, 12_000) + "\n[report cut at 12,000 characters]" : res.output;
+      const footer = `[delegate ${params.kind}: ${route.model} at ${route.effort}, ${res.turns} calls, ${(res.durationMs / 1000).toFixed(0)}s, list-price ${listUsd.toFixed(4)}, ${res.status}]`;
+      const body = res.status === "completed" ? out || "(the sub-agent returned no report)"
+        : `The sub-task ${res.status}. ${out ? "Last report:\n" + out : ""}${res.stderr ? "\nError output (tail):\n" + res.stderr.slice(-1500) : ""}`;
+      return { content: [{ type: "text", text: `${body}\n\n${footer}` }], details: { route, status: res.status, turns: res.turns, listUsd } };
+    },
+  } as any);
 
   pi.registerCommand("route", {
     description: "Router: /route [status|off|on|engine <rules|jev>|why|receipt]",

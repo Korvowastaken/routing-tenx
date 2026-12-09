@@ -26,6 +26,8 @@ export function validatePolicy(p: Policy): void {
   const c = p.engineConfidence;
   if (!c || !(c.stepDown >= 0 && c.stepDown <= 1) || !(c.stepUp >= 0 && c.stepUp <= 1))
     throw new Error("policy: engineConfidence needs stepDown and stepUp between 0 and 1");
+  if (p.delegate) for (const [k, v] of Object.entries(p.delegate.byKind))
+    if (!names.has(v.tier)) throw new Error(`policy: delegate.byKind.${k} tier "${v.tier}" is not a tier`);
 }
 
 const rank = (p: Policy, tier: string) => p.tiers.findIndex((t) => t.name === tier);

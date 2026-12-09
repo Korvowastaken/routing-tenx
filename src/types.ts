@@ -50,6 +50,16 @@ export interface Policy {
     sameFileEdits: number;
     callsWithoutProgress: number;
   };
+  delegate: DelegatePolicy;
+}
+
+/** Second routing level: sub-tasks handed to a separate Pi process with only a written spec. */
+export type DelegateKind = "search" | "edit" | "review";
+export interface DelegatePolicy {
+  enabled: boolean;
+  byKind: Record<DelegateKind, { tier: string; effort: Effort }>;
+  maxPerTask: number;
+  timeoutSeconds: number;
 }
 
 /** Token usage of one model call, as the provider reported it. */
