@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.6
+version: 0.2.7
 domain: software
 title: Copperline agent platform
 components:
@@ -85,8 +85,8 @@ components:
       quirks:
       - cached input share = cached tokens / prompt tokens, as the meter reads them
       - the weekly Agent Spend summary to Sam Whitlock is built from this dashboard
-      - AgentSpendDrift joins the meter's records and the plugin's receipts on the Codex request id and compares their cost
-        per 10-minute window
+      - AgentSpendDrift is computed by Copperline's spend collector, which stores each usage-export record's request_id next
+        to the Pi responseId of the same call and compares their list-price estimates per 10-minute window
     ports:
     - id: in
       direction: in
@@ -288,8 +288,9 @@ components:
       - In the simulation, Pi work on protected paths is labelled review or plan; other work is summarize. Tier 3 is strong,
         tier 1 cheap. Quiet summarize work has stepped down to cheap, so the router sends it to tier 1; review and plan keep
         the floor, tier 3.
-      - The routing plugin reads the floor from the policy document's field named floor (policy.floor = 3). The routing dashboard
-        shows which field the plugin reads and the floor it found.
+      - In policy.yaml the floors are a list of entries, each with paths (payments/, auth/, billing/, crypto/) and minTier
+        strong. The simulator stands for this with one field named floor (policy.floor = 3); the routing dashboard shows which
+        field the plugin reads and the floor it found.
       - 'Source: the plugin repository (src/policy.ts floorFor and validatePolicy; src/features.ts builds pathsTouched from
         tool-call arguments in the messages Pi passes on each call).'
     - id: kb-prices
@@ -314,9 +315,10 @@ components:
       - 'Sources: OpenAI prompt caching guide (exact-prefix matching, cached-input price), Anthropic prompt caching docs (read
         0.1x, write 1.25x for 5 minutes or 2x for 1 hour), DeepSeek pricing and KV cache guide (prompt_cache_hit_tokens),
         OpenRouter usage accounting (prompt_tokens_details.cached_tokens, usage.cost). All checked 2026-12-07.'
-      - 'Observed 2026-12-08, cache probe on the Codex login (16 calls): same-model calls read 97-99% of the prompt from cache,
-        an effort change kept the cache, a model switch started cold, and cacheWrite was reported as 0 on every call although
-        OpenAI documents cache_write_tokens.'
+      - 'Observed 2026-12-08, cache probe on the Codex login (16 calls): Pi reported cache hits on the warmed same-model calls
+        (97-99% of a padded prompt; 1,024-1,280 tokens on the small prompt, with one mid-session miss), an effort change kept
+        the cache, a model switch started cold, and Pi reported cacheWrite 0 on every call. OpenAI''s public API documents
+        cache_write_tokens; the Codex login is billed by subscription, so these costs are list-price estimates.'
     - id: kb-pibox
       title: pi-box image notes
       kind: runbook
@@ -410,23 +412,24 @@ components:
       - session
       lines:
       - Call numbers are the plugin's callIndex, counted from the assistant messages still in Pi's context, so a compaction
-        resets them. The quiet-call counter and spend live in the router state and carry over.
+        resets them. Values in brackets (incoming quiet calls, spend) are router state, not decision fields; Dev reconstructed
+        them from the session's earlier decisions.
       - '13:58:41 decision call 212: rule stay, to strong (gpt-6.2-sol, medium), floorTier strong, features.pathsTouched [payments/ledger/reconcile.py,
-        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], engine advice strong (0.71), quietCalls 0, why:
-        Nothing calls for a change, so the model stays put and its cache stays warm.'
-      - '13:59:30 Pi tool call: bash ''make check'' (no path in the command), 214 passed.'
+        payments/ledger/tests/test_reconcile.py, payments/ledger/models.py], engine advice strong (0.82), [quiet calls 0],
+        why: Nothing calls for a change, so the model stays put and its cache stays warm.'
+      - '13:59:30 Pi tool call: bash ''make test'' (no path in the command), 214 passed.'
       - '14:00:07 compaction: reason threshold, note: cache ledger cleared. Kept context: the summary message plus the last
-        turns (about 20k tokens, 3 assistant messages), none of which call a tool on a payments/ path; the last kept turn
-        is the passing make check.'
-      - '14:03:55 decision call 4: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], editsSincePassingTests
-        0, engine advice cheap (0.83), quietCalls 1, why: Only 1 quiet call(s) in a row; the policy wants 3 before moving
-        down.'
-      - '14:06:48 decision call 5: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], quietCalls
-        2.'
+        turns (about 20k tokens, 4 assistant messages), none of which call a tool on a payments/ path; the last kept turn
+        is the passing make test.'
+      - '14:03:55 decision call 4: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], engine advice
+        cheap (0.86), [quiet calls 1], why: Only 1 quiet call(s) in a row; the policy wants 3 before moving down.'
+      - '14:06:48 decision call 5: rule step-down-not-quiet, to strong, floorTier null, features.pathsTouched [], engine advice
+        cheap (0.86), [quiet calls 2].'
       - '14:09:41 decision call 6: rule step-down, to cheap (deepseek-v4.1-flash, medium), floorTier null, features.pathsTouched
-        [], editsSincePassingTests 0, engine advice cheap (0.86), quietCalls 3, spent $1.84 of the $3.00 ceiling, cold-cache
-        premium $0.0410, saving $0.0215 per call, why: Quiet for 3 calls and the switch pays back in 2 call(s): move down
-        to cheap.'
+        [], engine advice cheap (0.88), [quiet calls 3; spent $1.84 of the $3.00 ceiling]; estimate inputs: 60,000-token prefix
+        warm on gpt-6.2-sol, 1,000 new tokens, 800-token output estimate, cold cache on deepseek; cold-switch premium $0.0028,
+        saving $0.0149 per call; why: Quiet for 3 calls and the switch pays back in 1 call(s): move down to cheap.'
+      - '14:09:58 usage call 6: deepseek-v4.1-flash, stopReason stop (answered).'
       - '14:10:02 FloorBreach alert (AppSec rule): the session''s review job (ticket PAY-2291, repo area payments/ledger/)
         was answered by deepseek-v4.1-flash. The rule matches the job''s repo area against the floors list; it does not use
         the plugin''s pathsTouched.'
@@ -445,16 +448,23 @@ components:
       - sessions
       - reload
       lines:
-      - 'Pi session log, session 3f1c (billing, container started 09:01 on image 2026.12.08): session_start reason startup
-        at 09:02:12, reason reload at 09:20:04 (first idle point after the sync). Session 8a20 (auth, container started 09:05):
-        startup 09:06:40, reload at 09:20:05.'
+      - 'Pi session log (Copperline instrumentation in copperline-context, which logs each session_start and its reason),
+        session 3f1c (billing, container started 09:01 on image 2026.12.08): reason startup at 09:02:12, reason reload at
+        09:20:04. Session 8a20 (auth, container started 09:05): startup 09:06:40, reload at 09:20:05. The sync reloads through
+        an extension command dispatched at the session''s next idle point.'
       - '09:02:12 routelog 3f1c plugin_loaded: policyVersion 0.1.0, policyPath /opt/pi-box/extensions/routed-harness/policy.yaml.'
       - '09:20:04 routelog 3f1c plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
       - '09:20:05 routelog 8a20 plugin_loaded: policyVersion platform-2026.12, policyPath /home/dev/.copperline/platform/policy.yaml.'
       - 'Shipped policy.yaml floors: paths [payments/, auth/, billing/, crypto/], minTier strong.'
       - 'Platform policy file floors: paths [/workspace/copperline/payments/, /workspace/copperline/auth/, /workspace/copperline/billing/,
         /workspace/copperline/crypto/], minTier strong.'
-      - '09:27:40 routelog 8a20 decision call 41: rule step-down, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
+      - '09:20:31 routelog 8a20 decision call 38: rule step-down, to cheap (deepseek-v4.1-flash), floorTier null, features.pathsTouched
+        [auth/session/tokens.py], engine advice cheap (0.87), [quiet calls 4; 9 calls since the last switch], why: Quiet for
+        4 calls and the switch pays back in 1 call(s): move down to cheap. Before the reload the same session''s decisions
+        carried floorTier strong for this path.'
+      - '09:20:44 usage 8a20 call 38: deepseek-v4.1-flash, stopReason stop (answered). 09:20:51 the first FloorBreach alert
+        (auth/ review step answered below strong).'
+      - '09:27:40 routelog 8a20 decision call 41: rule stay, to cheap, floorTier null, features.pathsTouched [auth/session/tokens.py,
         auth/session/refresh.py].'
       - '09:31:02 routelog 3f1c decision call 77: rule stay, to cheap, floorTier null, features.pathsTouched [billing/invoices/proration.py].'
       - 'For comparison, session 51b9 (payments, container started 07:40 on the previous image, copperline-context 0.3): no
@@ -475,20 +485,23 @@ components:
       lines:
       - The Codex account usage export is Copperline's billing feed from the provider account (one record per request). Its
         fields follow OpenAI's documented usage names; the feed itself is part of this world.
-      - Request 01a25b0c from session 77d2 on gpt-6.2-sol through the Codex backend, 10:32:18.
+      - 'Request 01a25b0c from session 77d2 on gpt-6.2-sol through the Codex backend, 10:32:18. The collector''s ID map row:
+        export request_id req_7f3a91c2 = Pi responseId resp_0a91be44.'
       - 'Codex account usage export record (the account default became API v2 at 10:10): input_tokens 60000, input_tokens_details.cached_tokens
         54000, output_tokens 1500. The v2 record has no top-level cached_tokens field.'
       - 'Pi usage line in routelog, read from the response itself: input 6000, cacheRead 54000, output 1500.'
       - 'Plugin receipt for session 77d2 so far: 90% of prompt tokens read from cache.'
       - 'Agent Spend meter, which reads the Codex account usage export: cached_tokens not present, read as 0; all 60000 input
-        tokens priced at the full input rate. Meter cost for this request $0.1350; the receipt''s cost $0.0324 (4.17 times).'
+        tokens priced at the full input rate. List-price estimate on the meter $0.1350; on the receipt $0.0324 (4.17 times).
+        The Codex login is billed by subscription, so both are list-price estimates, not invoices.'
       - 'Same request type at 09:55, under the v1 export: the record carried a top-level cached_tokens 54000, and the meter
         priced those tokens at the cached rate.'
-      - 'AgentSpendDrift compares the meter''s cost with the receipts'' cost for the same Codex request ids, per 10-minute
-        window: 10:00-10:10, 1,212 requests, meter $36.95 against receipts $36.41 (1.5% above); 10:10-10:20, 1,240 requests,
-        meter $148.30 against receipts $38.03 (3.9 times). The window ratio is below one warm request''s 4.17 because a session''s
-        first call has nothing cached and costs the same on both sides. The alert fired at 10:20, when the first full window
-        after the change closed above 1.5 times.'
+      - 'AgentSpendDrift compares the meter''s and the receipts'' list-price estimates for the same Codex calls, matched through
+        the collector''s ID map, per 10-minute window: 10:00-10:10, 1,212 calls (all gpt-6.2-sol), $36.41 on both sides; 10:10-10:20,
+        1,240 calls (all gpt-6.2-sol), meter $148.30 against receipts $38.03 (3.9 times). Codex call volume and the model
+        mix are flat across the change. The window ratio is below one warm request''s 4.17 because a session''s first call
+        has nothing cached and costs the same on both sides. The alert fired at 10:20, when the first full window after the
+        change closed above 1.5 times.'
     ports:
     - id: out
       direction: out

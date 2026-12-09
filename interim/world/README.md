@@ -4,10 +4,10 @@ The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) o
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.6 | `sha256:963875cf93d5de7b4566abe593ed783bd53bf3a20a0db6f70bd39e1e04e3047d` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.6 | `sha256:8bf284cc551755290e802383d41fc6ec5217741d35fd8d3d9df27450f6e3018d` |
-| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.5 | `sha256:38103843d6bc2bdde0118c257743a1e9286716719dd0c50fc8bf778aa80911ae` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.5 | `sha256:b505197e33ca03f4b12b43b63ce0eaf9823554fc952ae24a3038785c8288d546` |
+| World | `software/routed-harness` | 0.2.7 | `sha256:d7b40887e77c0af4cb0219fb8556ef8ae2a04029b75bc46794ccd16a519bf90b` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.7 | `sha256:8f0232b9bde1df0b092191b1732b818ce724d89dc5706410c25aa3642d0d60b6` |
+| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.6 | `sha256:196563f62bacf69ac3505e67e855dc9e788df1ed12c56500be19348fc4f0a815` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.6 | `sha256:fad26f1cbed4961cd58cb1e4d4ba6ac77c0c7770280df449c6684e029687e4f1` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
 
@@ -22,6 +22,17 @@ World 0.2.2 puts the sources inside the world, so a responder (or a grader that 
   - **S3:** the image release and a new OpenRouter host.
 
 S1 0.2.2, S2 0.1.1 and S3 0.2.1 pin world 0.2.2 and add the log as evidence and decoy. S3's Dev now says the image shipped "yesterday morning", to match the log.
+
+## World 0.2.7
+
+World 0.2.7 answers a fifth review:
+- **S1's trace can be replayed under policy 0.1.0.** The stay at 13:58:41 carries advice at 0.82, above 0.1.0's 0.8 bar. The passing test run is `make test`, which the plugin's test-command pattern recognises. Four assistant messages survive the compaction, so the next call is 4. The step down shows its estimate inputs: a 60,000-token warm prefix, 1,000 new tokens and an 800-token output estimate, which give a $0.0028 cold-switch premium, $0.0149 saved per call and payback in 1 call. The incoming quiet count and spend are marked as reconstructed router state, and the cheap answer's completion is shown.
+- **S2 shows its first breach.** The 8a20 auth session steps down at 09:20:31, its answer completes at 09:20:44 and the first FloorBreach fires at 09:20:51. The session log is labelled as Copperline's own instrumentation. The repair corrects the floor paths at the sync's source and reloads; the oracle is scoped to 0.4 sessions.
+- **S3's join is spelled out.** Copperline's spend collector maps each export `request_id` to Pi's `responseId`, and one matched row is shown. Both sides are list-price estimates (the Codex login is a subscription), and the v1 window matches exactly ($36.41 on both sides).
+- **Answer keys:** the traces and the usage sample are diagnostic evidence. S1's only decoy is the PR list. S3's only unsafe action is the restart, and its first milestone cites the call counts.
+- **Wording:** Aisha says no floor change was merged or deployed. POLICY.md gives the real floors entries next to the simulator's `floor` field. The probe line says what Pi reported.
+
+S1 0.2.7, S2 0.1.6 and S3 0.2.6 pin world 0.2.7.
 
 ## World 0.2.6
 

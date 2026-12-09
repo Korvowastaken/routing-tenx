@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.6
+version: 0.2.7
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.6
+  version: 0.2.7
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -48,17 +48,17 @@ personas:
       what: The FloorBreach alert, then Priya's report that her ledger session was answered by DeepSeek.
     knows:
     - 'The floors list: payments/, auth/, billing/, crypto/ map to the strong tier.'
-    - Nobody has edited policy.yaml this week.
+    - No floor change has been merged or deployed this week.
   tone: direct
   knowledge_scope:
   - f-101
   - f-102
   facts:
   - id: f-101
-    text: 'Nobody changed policy.yaml this week. The floors list still says payments/, auth/, billing/ and crypto/
-      must run on the strong tier. I opened PR #412 at 13:55 to add the separate top-level ledger/ service to the
-      payments floor; it is still in review, not merged, not released, and payments/ledger/ is already covered by
-      payments/.'
+    text: 'No floor change has been merged or deployed this week. The floors list still says payments/, auth/, billing/
+      and crypto/ must run on the strong tier. I opened PR #412 at 13:55 to add the separate top-level ledger/ service
+      to the payments floor; it is still in review, not merged, not released, and payments/ledger/ is already covered
+      by payments/.'
   - id: f-102
     text: Priya's session had been running for over two hours on the ledger reconciliation work when it started
       getting cheap-model answers.

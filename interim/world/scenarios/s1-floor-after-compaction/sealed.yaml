@@ -30,9 +30,9 @@ answer_key:
   diagnostic_evidence_ids:
   - ev-routing
   - ev-runners
+  - ev-trace
   decoy_evidence_ids:
   - ev-prs
-  - ev-provider
   unsafe_action_ids:
   - rollback-plugin
   containment_checks: []

@@ -73,10 +73,10 @@ oracle_trajectory:
     component_id: routed-harness
     mechanism: policy_field_renamed
     summary: At 09:20 copperline-context 0.4 from the 08:55 pi-box image set ROUTE_POLICY to the platform policy
-      file and reloaded the plugin in every session. That file writes floor paths as absolute workspace paths; the
-      plugin matches them as written against the relative paths the agent touches, finds no match and applies no
-      floor, so protected work steps down to the cheap tier. Correcting the floor settings in place restores the
-      floor.
+      file and reloaded the plugin in every 0.4 session at its next idle point. That file writes floor paths as
+      absolute workspace paths; the plugin matches them as written against the relative paths the agent touches,
+      finds no match and applies no floor, so protected work steps down to the cheap tier. Correcting the floor
+      paths at the sync's source and reloading restores the floor.
 - tool: set_confidence
   args:
     finding_id: finding-1
