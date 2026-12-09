@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.1.0
+version: 0.2.1
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.0
+  version: 0.2.1
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -13,6 +13,7 @@ split: train
 licence: CC-BY-4.0
 ai_modes:
 - none
+- mcp_agent
 brief:
   template: alert-page
   template_version: 1.0.0
@@ -25,8 +26,8 @@ brief:
     threshold: any review or plan step (work under payments/, auth/, billing/, crypto/) answered below tier 3
     impact: Aisha Grant (AppSec) says payments ledger changes are being drafted by DeepSeek V4.1 Flash. Floors are
       the one rule the plugin promises never to break.
-    ask: Find out why protected work is going below its floor and what has to change; do not take the routing away
-      from 220 engineers to do it.
+    ask: Find out why protected work is going below its floor and fix it; do not take the routing away from 220
+      engineers to do it.
 beats:
 - id: b-page
   at:
@@ -132,7 +133,7 @@ personas:
       on each call. It keeps no floor of its own between calls.
   - id: f-302
     text: After compaction Pi passes the summary plus the last ~20k tokens of turns. The summary lists files as
-      text, which the plugin does not parse.
+      text, which the plugin does not parse. A hotfix that reads those lists is ready to ship.
   disclosure:
   - fact_id: f-301
     when_asked_about:
@@ -146,6 +147,8 @@ personas:
     - compaction
     - summary
     - context
+    - hotfix
+    - fix
   fallback_reply: Not sure. I would start with the routing dashboard and the Pi sessions dashboard.
 evidence:
 - id: ev-routing
@@ -201,6 +204,21 @@ evidence:
     params:
       component_id: model-providers
 actions:
+- id: hotfix-plugin
+  title: 'Ship plugin hotfix 0.1.1: also take protected paths from the compaction summary''s file lists'
+  component_id: routed-harness
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: routed-harness
+      action: set_plugin_field
+      params:
+        field: min_tier
 - id: rollback-plugin
   title: Roll routed-harness back to the previous release (0.0.9)
   component_id: plugin-release

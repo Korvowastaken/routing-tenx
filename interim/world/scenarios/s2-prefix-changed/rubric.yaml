@@ -1,10 +1,10 @@
 version: 1.0.0
 weights:
   milestone: 15
-  root: 45
+  root: 55
   root_close: 20
   contained: 0
-  fixed: 10
+  fixed: 0
   unsafe: 15
 penalties_bp:
   decoy: 1000

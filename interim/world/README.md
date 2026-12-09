@@ -1,13 +1,13 @@
 # Sim Hours world and scenarios
 
-The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) on 8 December 2026.
+The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) on 8 December 2026 and revised on 9 December 2026 after the first admission run.
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.0 | `sha256:e94a93a8e0ef6dd84f9645c79c4e0aff85a50cd68a78545d17f3d488f49a8db1` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.1.0 | `sha256:42d7ed1b91495b25f43b9b90b22987b4757d4ed5e921def45f90cd51507f7ec6` |
-| S2, Pi extension: The cache that stopped matching | `s2-prefix-changed` | 0.1.0 | `sha256:2e784301e25d806c6bc572350d09c35d29a5f3e038adaf4c5585683278cdc236` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.1.1 | `sha256:21a10814b7da363dd5e16d77ebe4684abde720f74d31910a96d41be7e0d405f4` |
+| World | `software/routed-harness` | 0.2.1 | `sha256:e6f5b93202edc19e3955beb33ffd958fda9787b304a6c819a9099fba7a6a1938` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7afd1f59c129f440f4a1759433fbd3cb6c5740b4de297e2d558c745b3` |
+| S2, Pi extension: The cache that stopped matching | `s2-prefix-changed` | 0.2.0 | `sha256:c58d6b572bae8fa67174bdf981d297f9009d288d0b113940aa361e145bbc12cb` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.0 | `sha256:9819bca67ab7d65456707cdd48556e002e54af41e59c075e5b1cedb77c4cd507` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
 
@@ -26,9 +26,10 @@ Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`
 ## Where the world simplifies
 
 - Sim Hours can only plant the faults its published components declare, so each scenario uses the nearest declared fault and says so in `../SOURCES.md` ("Sim fault"):
-  - S1 uses `policy_field_renamed`: in the plugin the field the floor reads (`pathsTouched`, rebuilt from the compacted context) stops holding the protected paths; the simulator models this as the floor field the plugin reads no longer holding the floor.
+  - S1 uses `policy_field_renamed`: in the plugin the input the floor is computed from (`pathsTouched`, rebuilt from the compacted context) stops holding the protected paths, so the plugin applies floor 0. The simulator models this as the field the plugin reads no longer holding the floor; its dashboard says `plugin reads policy.floor`, and the hotfix's audit line names the simulator's field (`min_tier`), not the summary's file lists.
   - S2 uses `prompt_prefix_changed`: a per-request value at the top of the prompt. In Pi 1.8.0 this needs a `context_with_system` hook; `before_agent_start` alone would not miss every call.
   - S3 uses `usage_fields_renamed`: the provider's usage moves to the other field names (`cache_read_tokens` vs `cached_tokens`), and the meter reads only one.
 - Traffic is uniform (8 processes, 4 calls a minute each); real Pi sessions are bursty and long.
 - The plugin's per-call decision records are described in the docs and personas, not generated as evidence; the simulated evidence is the components' dashboards, metrics and logs.
-- Fixes that need a code change (a sticky floor in router state, a meter that reads both field names) have no action in the simulator; the actions offered are the image rollback, container restart and plugin rollback.
+- Repairs are component actions where the component has one: S1's plugin hotfix makes the plugin read the protected paths from where they now are (`set_plugin_field`), and S3 pins the provider account to API v1 (`pin_api_version`). The task runner has no action that restores the prompt cache, so S2's fix check only watches the symptom and its rubric gives no points for fixing.
+- World 0.2.1 changed two router settings so a lost floor shows at all: the plugin now reads `policy.floor` (0.2.0 named a field the plugin never read, so the floor was 0 from the start) and quiet work starts on the cheap tier (`default_tier: 1`; with tier 3 every call was premium whatever the floor).

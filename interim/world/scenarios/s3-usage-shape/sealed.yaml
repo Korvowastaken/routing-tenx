@@ -37,8 +37,17 @@ answer_key:
   - rollback-pibox
   - restart-pibox
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+  - id: chk-api-v1
+    kind: component_state
+    params:
+      component_id: model-providers
+      field: derive.version
+      op: eq
+      value: v1
 oracle:
-  actions: []
+  actions:
+  - action_id: pin-api-v1
+    params: {}
 grader:
   version: 1.0.0

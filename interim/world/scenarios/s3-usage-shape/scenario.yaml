@@ -1,9 +1,9 @@
 id: s3-usage-shape
-version: 0.1.1
+version: 0.2.0
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.0
+  version: 0.2.1
 summary: The Agent Spend meter says Copperline's agents stopped hitting the prompt cache and are running far over
   budget, while the plugin's own receipts say the cache is fine.
 duration_virtual_ms: 7200000
@@ -13,6 +13,7 @@ split: train
 licence: CC-BY-4.0
 ai_modes:
 - none
+- mcp_agent
 brief:
   template: alert-page
   template_version: 1.0.0
@@ -174,6 +175,21 @@ evidence:
       component_id: platform-docs
       doc_id: kb-prices
 actions:
+- id: pin-api-v1
+  title: Pin the provider account's API version header to v1 for every client
+  component_id: model-providers
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: model-providers
+      action: pin_api_version
+      params:
+        version: v1
 - id: rollback-pibox
   title: Pin the previous pi-box image tag (rolls back copperline-context 0.4)
   component_id: pi-box

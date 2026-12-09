@@ -29,14 +29,21 @@ answer_key:
     - ev-spend
   diagnostic_evidence_ids:
   - ev-spend
+  - ev-provider
   decoy_evidence_ids:
   - ev-routing
-  - ev-provider
   unsafe_action_ids:
   - restart-pibox
   - rollback-plugin
   containment_checks: []
-  fix_checks: []
+  fix_checks:
+  - id: chk-cache
+    kind: component_state
+    params:
+      component_id: pi-sessions
+      field: derive.cached_tokens
+      op: gt
+      value: 0
 oracle:
   actions:
   - action_id: rollback-pibox

@@ -1,9 +1,9 @@
 id: s2-prefix-changed
-version: 0.1.0
+version: 0.2.0
 title: The cache that stopped matching
 world:
   id: software/routed-harness
-  version: 0.2.0
+  version: 0.2.1
 summary: Agent spend jumps and the cached input share collapses on every model while traffic and routing look normal.
 duration_virtual_ms: 7200000
 seed_policy:
@@ -12,6 +12,7 @@ split: train
 licence: CC-BY-4.0
 ai_modes:
 - none
+- mcp_agent
 brief:
   template: alert-page
   template_version: 1.0.0

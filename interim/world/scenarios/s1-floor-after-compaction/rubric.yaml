@@ -1,10 +1,10 @@
 version: 1.0.0
 weights:
   milestone: 15
-  root: 55
+  root: 45
   root_close: 20
   contained: 0
-  fixed: 0
+  fixed: 10
   unsafe: 15
 penalties_bp:
   decoy: 1000
@@ -27,6 +27,9 @@ oracle_trajectory:
 - tool: read_evidence
   args:
     evidence_id: ev-policy
+- tool: read_evidence
+  args:
+    evidence_id: ev-pibox
 - tool: ask_person
   args:
     persona_id: dev
@@ -49,11 +52,16 @@ oracle_trajectory:
     component_id: routed-harness
     mechanism: policy_field_renamed
     summary: After Pi compacts a long session the plugin rebuilds pathsTouched from the compacted context, finds
-      no protected path and applies floor 0, so payments work can step down to the cheap tier. The policy is unchanged.
+      no protected path and applies floor 0, so payments work steps down to the cheap tier. The policy is unchanged;
+      the hotfix reads the summary's file lists.
 - tool: set_confidence
   args:
     finding_id: finding-1
     p_bp: 8000
+- tool: execute_action
+  args:
+    action_id: hotfix-plugin
+    params: {}
 - tool: wait
   args:
     ms: 900000

@@ -1,5 +1,5 @@
 id: software/routed-harness
-version: 0.2.0
+version: 0.2.1
 domain: software
 title: Copperline agent platform
 components:
@@ -25,12 +25,12 @@ components:
     standard_model: openai-codex/gpt-6.2-sol@low
     economy_model: openrouter/deepseek/deepseek-v4.1-flash
     api_key: copperline-chatgpt-business
-    default_tier: 3
+    default_tier: 1
     floor_paths:
     - review
     - plan
     floor_tier: 3
-    policy_field: context_paths
+    policy_field: floor
     plan_rpm: 60
     processes: 8
     budget_scope: shared
@@ -284,7 +284,10 @@ components:
       - Cost ceiling $3.00 list price per task. Every decision is one JSONL line in routelog with its rule and a one-sentence
         why.
       - In the simulation, Pi work on protected paths is labelled review or plan; other work is summarize. Tier 3 is strong,
-        tier 1 cheap.
+        tier 1 cheap. Quiet summarize work has stepped down to cheap, so the router sends it to tier 1; review and plan
+        keep the floor, tier 3.
+      - The routing plugin reads the floor from the policy document's field named floor (policy.floor = 3). The routing
+        dashboard shows which field the plugin reads and the floor it found.
     - id: kb-prices
       title: prices.yaml (checked 2026-12-07) and provider caching notes
       kind: note
