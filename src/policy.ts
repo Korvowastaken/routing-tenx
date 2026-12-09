@@ -91,7 +91,9 @@ export function decide(x: DecideInput): DecideOutput {
   const first = x.state === undefined;
   const s = x.state ?? initialState(p);
   const cur = tierOf(p, s.tier);
-  const est = { prefixTokens: f.prefixTokens, newTokens: f.newTokensEstimate, expectedOutputTokens: x.expectedOutputTokens ?? 800 };
+  // Output of the next call: the session's recent median, or 300 tokens before any call has answered
+  // (an 800-token guess ran 3-4x above the output of the tuning runs).
+  const est = { prefixTokens: f.prefixTokens, newTokens: f.newTokensEstimate, expectedOutputTokens: x.expectedOutputTokens ?? f.recentOutputTokens ?? 300 };
   const estimate = (t: Tier) => estimateForTier(t, prices, ledger, nowMs, est);
   // Steady state: the cost of a later call once this tier's cache is warm on the whole prefix.
   const steady = (t: Tier) => {

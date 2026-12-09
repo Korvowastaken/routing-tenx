@@ -85,6 +85,7 @@ export interface Features {
   firing: string[]; // names of signals over their thresholds
   editsSincePassingTests: number; // edits since the last clean test run (0 = no fix in progress)
   medianLatencySec: number | null; // median time of the current model's last 5 calls, null before any
+  recentOutputTokens: number | null; // median output tokens of the last 10 calls, null before any
   taskText: string; // first user message, for engines that read it
   recent: Recent; // what the agent just did, for engines that read it
 }

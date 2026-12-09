@@ -135,6 +135,10 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
   const times = answered.filter((m) => `${m.provider}/${m.model}` === lastModel).slice(-5).map((m) => m.durationMs! / 1000).sort((a, b) => a - b);
   const medianLatencySec = times.length ? (times.length % 2 ? times[(times.length - 1) / 2] : (times[times.length / 2 - 1] + times[times.length / 2]) / 2) : null;
 
+  // Median output of the last 10 calls: the estimate of the next call's output.
+  const outs = messages.filter((m) => m.role === "assistant" && m.usage).slice(-10).map((m) => m.usage!.output).sort((a, b) => a - b);
+  const recentOutputTokens = outs.length ? outs[Math.floor((outs.length - 1) / 2)] : null;
+
   const firstUser = messages.find((m) => m.role === "user");
   return {
     callIndex: assistantCalls,
@@ -145,6 +149,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     firing,
     editsSincePassingTests,
     medianLatencySec,
+    recentOutputTokens,
     taskText: firstUser ? textOf(firstUser.content) : "",
     recent: extractRecent(messages),
   };
