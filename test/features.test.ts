@@ -36,6 +36,9 @@ describe("run signals", () => {
     expect(f.signals.maxSameFileEdits).toBe(3);
     expect(f.pathsTouched).toContain("src/payments/charge.py");
     expect(f.signals.callsWithoutProgress).toBe(0);
+    expect(f.editsSincePassingTests).toBe(3);
+    msgs.push(...call("bash", { command: "pytest -q" }), result("bash", "c3", "5 passed"));
+    expect(extractFeatures(msgs, policy).editsSincePassingTests).toBe(0);
   });
   it("keeps the last step and its result for the engine", () => {
     n = 0;

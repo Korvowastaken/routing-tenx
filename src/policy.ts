@@ -159,7 +159,10 @@ export function decide(x: DecideInput): DecideOutput {
     const premium = cand.usd - (stay?.usd ?? 0);
     const saving = steady(cur) - steady(target);
     const payback = paybackCalls(premium, saving);
-    if (s.quietCalls < p.stepDown.quietCalls) {
+    if (p.stepDown.notMidFix && f.editsSincePassingTests > 0) {
+      rule = "step-down-mid-fix";
+      why = `A fix is in progress (${f.editsSincePassingTests} edit(s) since the last clean test run), so the model that started it finishes it.`;
+    } else if (s.quietCalls < p.stepDown.quietCalls) {
       rule = "step-down-not-quiet";
       why = `Only ${s.quietCalls} quiet call(s) in a row; the policy wants ${p.stepDown.quietCalls} before moving down.`;
     } else if (tooSoon) {

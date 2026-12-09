@@ -50,6 +50,10 @@ stepDown:
   quietCalls: 3
   # ...and only if the switch pays back within this many calls.
   paybackCalls: 8
+  # ...and never while a fix is in progress: edits made since the last clean test run.
+  # (On isort-2491 a move down split one fix between two models. That run failed, but the strong
+  # model failed the task on its own too, so the split was not proven to be the cause.)
+  notMidFix: true
 
 noSwitch:
   # After any model change, stay at least this many calls.

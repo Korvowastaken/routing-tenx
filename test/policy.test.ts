@@ -80,6 +80,13 @@ describe("policy", () => {
       features: features(), advice: advice(cheap.name) });
     expect(decision.rule).toBe("no-switch-too-soon");
   });
+  it("does not move down in the middle of a fix", () => {
+    const sure = { ...advice(cheap.name, 0.95), tierProbs: { cheap: 0.95, strong: 0.05 } };
+    const mid = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features({ editsSincePassingTests: 1 }), advice: sure });
+    expect(mid.decision.rule).toBe("step-down-mid-fix");
+    expect(mid.decision.to.tier).toBe(strong.name);
+  });
   it("does not wait at the start of a task, before any switch", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name, callsSinceSwitch: 1, switches: 0 }),
       features: features(), advice: { ...advice(strong.name, 0.57), tierProbs: { cheap: 0.43, strong: 0.57 } } });

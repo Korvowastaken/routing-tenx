@@ -61,6 +61,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
   const testRuns: boolean[] = []; // true = had failures
   const edits: string[] = [];
   let callsWithoutProgress = 0;
+  let editsSincePassingTests = 0; // edits not yet followed by a clean test run: a fix in progress
   let assistantCalls = 0;
   for (const m of messages) {
     if (m.role === "assistant") {
@@ -77,13 +78,14 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
       if (TEST_COMMAND.test(cmd)) {
         const failed = TEST_FAILED.test(out) || (m.isError === true && !TEST_PASSED.test(out));
         testRuns.push(failed);
-        if (!failed) callsWithoutProgress = 0; // a clean test run is progress
+        if (!failed) { callsWithoutProgress = 0; editsSincePassingTests = 0; } // a clean test run is progress
       }
     }
     if (m.toolName && EDIT_TOOLS.has(m.toolName) && !m.isError) {
       const p = call?.arguments.path;
       if (typeof p === "string") edits.push(p);
       callsWithoutProgress = 0; // an edit that applied is progress
+      editsSincePassingTests++;
     }
   }
 
@@ -132,6 +134,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     pathsTouched: [...paths].sort(),
     signals,
     firing,
+    editsSincePassingTests,
     taskText: firstUser ? textOf(firstUser.content) : "",
     recent: extractRecent(messages),
   };

@@ -42,7 +42,7 @@ export interface Policy {
   // Engine advice counts only above these bars: moving down risks the task, moving up only costs money.
   engineConfidence: { stepDown: number; stepUp: number };
   stepUp: { signalsNeeded: number; effortFirst: boolean };
-  stepDown: { quietCalls: number; paybackCalls: number };
+  stepDown: { quietCalls: number; paybackCalls: number; notMidFix: boolean };
   noSwitch: { minCallsBetweenSwitches: number; maxSwitchesPerTask: number };
   signals: {
     failedCommandsInRow: number;
@@ -73,6 +73,7 @@ export interface Features {
     callsWithoutProgress: number;
   };
   firing: string[]; // names of signals over their thresholds
+  editsSincePassingTests: number; // edits since the last clean test run (0 = no fix in progress)
   taskText: string; // first user message, for engines that read it
   recent: Recent; // what the agent just did, for engines that read it
 }
