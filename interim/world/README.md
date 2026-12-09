@@ -4,10 +4,10 @@ The files in this folder are the ones saved to Sim Hours (TRP2 Week 1 project) o
 
 | Item | Sim Hours id | Version | Hash |
 |---|---|---|---|
-| World | `software/routed-harness` | 0.2.7 | `sha256:d7b40887e77c0af4cb0219fb8556ef8ae2a04029b75bc46794ccd16a519bf90b` |
-| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.7 | `sha256:8f0232b9bde1df0b092191b1732b818ce724d89dc5706410c25aa3642d0d60b6` |
-| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.6 | `sha256:196563f62bacf69ac3505e67e855dc9e788df1ed12c56500be19348fc4f0a815` |
-| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.6 | `sha256:fad26f1cbed4961cd58cb1e4d4ba6ac77c0c7770280df449c6684e029687e4f1` |
+| World | `software/routed-harness` | 0.2.13 | `sha256:eb490741a493188e3d7374a3e1d5cd5f6ad44f268960a7487777483a63e43fff` |
+| S1, plugin: The floor that forgot payments | `s1-floor-after-compaction` | 0.2.13 | `sha256:10750215e8ceff61a5db6889f464285200604263686429e337b6460aeea05b95` |
+| S2, Pi extension: The floor the image moved | `s2-floor-from-image` (stored as `robelyakobpoll-s2-floor-from-image`) | 0.1.12 | `sha256:1934e2ceedb57dbb03d36b3c2bbd32a4f4859c613a7a2ab26fe5052cd67daabe` |
+| S3, provider: The cache that vanished from the bill | `s3-usage-shape` | 0.2.12 | `sha256:7db709fc70ebc6be5d6a4ba0680cd5425ec0c4530353d43591ed7e40fea0a74e` |
 
 Each scenario folder holds the public half (`scenario.yaml`), the sealed half (`sealed.yaml`: fault, root cause, milestones, decoys, unsafe actions) and the rubric (`rubric.yaml`). The world is a world v2 (`world.yaml`); Sim Hours stores it as JSON, the content is the same.
 
@@ -23,11 +23,63 @@ World 0.2.2 puts the sources inside the world, so a responder (or a grader that 
 
 S1 0.2.2, S2 0.1.1 and S3 0.2.1 pin world 0.2.2 and add the log as evidence and decoy. S3's Dev now says the image shipped "yesterday morning", to match the log.
 
+## World 0.2.13
+
+World 0.2.13 makes S1's counters replay exactly under `src/features.ts` and `src/policy.ts`:
+- **Decision 209** fires `failed-commands` as well as `failing-tests`, because both failed `make test` runs returned errors.
+- **Edit history:** the trace lists call 202's edit, so the six edits visible at decision 209 (calls 202 to 207) are known. No file appears three times in them.
+- **Calls since the last switch** arrive as 209 at call 210, 213 at call 4 and 215 at call 6.
+- **The cut:** call 210's `git diff` result is 12,750 tokens, under Pi's 50 KiB bash output cap. The running total is 18,750, then 20,150 at call 210's assistant entry, so the cut still lands on `vms-210`.
+
+S1 0.2.13, S2 0.1.12 and S3 0.2.12 pin world 0.2.13.
+
+## World 0.2.12
+
+World 0.2.12 makes S1's compaction match Pi's cut finder:
+- **The cut:** Pi writes a context-invisible `pi.virtual-model-state` entry before each routed call's assistant entry. The trace gives the token estimates the cut finder adds up from the newest entry: 1,600, 3,100, 300, 600, 400, 13,000 and 1,400, reaching 20,400 at call 210's assistant entry. The cut backs up over the state entry written for call 210, so `firstKeptEntryId` is that entry (vms-210). Call 209's protected edit comes before it, and the turn's earlier part goes into the summary.
+- **The run keeps going:** calls 210 and 211 now run path-free tool calls (`git diff`, `git status --short`), so Pi issues the next request without a new prompt. The incoming quiet counts (0 to 6) and the no-progress count still replay.
+- **Neutral action titles:** S1's repair is "Deploy Dev's prepared router hotfix 0.1.1", and S3's is "Pin the Codex usage export to v1". The cause stays in the evidence and the sealed finding.
+
+S1 0.2.12, S2 0.1.11 and S3 0.2.11 pin world 0.2.12.
+
+## World 0.2.11
+
+World 0.2.11 lets a reader check S1's cut and S3's totals from the records alone:
+- **S1:** the Pi session file now lists the last six successful edits before compaction (calls 203 to 209), and no file appears three times, so the same-file signal never fires. Call 209's failing-tests signal resets the quiet count. Calls 210 to 213 come in with 0 to 3, and `firstKeptEntryId` is call 210's entry, after the last protected tool call. Calls 4 and 5 stay on strong with the engine advising strong. Call 6 comes in with 6 and steps down ("Quiet for 6 calls"). Its own tool call `call_6a` edits `payments/ledger/reconcile.py`, and the edit succeeds.
+- **S1 repair:** Dev's hotfix seeds each affected session's touched paths from the tool-call arguments in its saved Pi branch. It keeps the union in the router state and merges it back before every floor lookup.
+- **S3:** the drift windows carry their token totals: 114 calls, 5.8M prompt (5.2M cached), 171k output, $3.43 on both sides; then 117 calls, 6.1175M prompt (5.474M cached), 175.5k output, $13.99 on the meter against $3.59. The alert's comparator is named as Copperline's per-response usage capture, joined on `response_id`.
+
+S1 0.2.11, S2 0.1.10 and S3 0.2.10 pin world 0.2.11.
+
+## World 0.2.10
+
+World 0.2.10 makes S1's quiet counter replay under policy 0.1.0 and fits S3's traffic to the fleet:
+- **S1:** the trace now gives each decision's incoming quiet count. Calls 211 to 213 are quiet (0, 1, 2 coming in). The count survives the compaction, so calls 4 and 5 arrive with 3 and 4 and stay on strong because the engine still advises strong. Call 6 arrives with 5 and the cheap advice, and steps down ("Quiet for 5 calls"). The cheap reply's own tool call (id `call_6a`) edits `payments/ledger/reconcile.py`, and that edit succeeds.
+- **S1 repair:** Dev's hotfix keeps the paths the plugin's own extractor has seen in the router state and merges them back before the floor lookup. Pi's summary file lists only cover read, write and edit, so parsing them would not be enough.
+- **S3:** with 8 Pi worker slots and about 19.5 seconds per response, the account sustains about 25 Codex calls a minute. The windows are now 114 and 117 calls: $3.43 on both sides, then $13.99 against $3.59 (3.9 times).
+
+## World 0.2.9
+
+World 0.2.9 fixes the order of events in S1 and the state carried across S2's reload:
+- **S1:** call 212 runs `make test`, and call 213 ends the run with no tool call. The threshold compaction runs at the end of that run, with no request pending. Priya's next prompt starts a new run (calls 4 to 6, listing calls since the last switch and signals firing). The cheap reply at call 6 edits `payments/ledger/reconcile.py`, the file the run before compaction was fixing.
+- **S2:** call 36's usage puts the 48,000-token warm prefix in the plugin's ledger. Pi persists that state, with $0.92 spent, when it routes call 37. The reloaded plugin restores it, so call 38 enters with $0.92.
+- **S3:** the export record carries a `response_id`. Copperline's usage capture (a `message_end` hook) records Pi's `responseId`, the normalised usage and the list-price cost together, and the drift alert joins on that id.
+- **Evidence timing:** the three incident traces (`ev-trace` in S1 and S2, `ev-usage` in S3) open at the page (virtual minute 60), not at minute 0.
+
+## World 0.2.8
+
+World 0.2.8 makes the two floor traces replayable and the spend numbers fit the world:
+- **S1:** the trace adds the decision before the stay (call 211, no switches yet, so no cooldown). It adds the usage of call 5 behind the 60,000-token estimate, and says the compaction ran between requests. Completion now comes from Pi's session file entry for call 6, because routelog usage lines carry no stop reason; the routelog usage line gives its list cost ($0.0193).
+- **S2:** call 37 (09:19:12, shipped policy) and call 38 (09:20:31, platform policy) have the same path and the same advice. One floors it and one does not. Call 38 lists its switch count, spend, engine, effort and estimate inputs (48,000-token warm prefix, 900 new tokens, 800-token output estimate: premium $0.0006, saving $0.0135, payback 1). The public repair title is now neutral; the path correction lives in the sealed finding.
+- **S3:** the Codex usage export is labelled a fictional per-request export contract, and the admin can pin it. The 10-minute windows fit the 120 requests a minute per key (1,140 and 1,170 calls; $34.25 on both sides, then $139.93 against $35.88). $0.0324 is the matched routelog usage row's list cost.
+
+S1 0.2.8, S2 0.1.7 and S3 0.2.7 pin world 0.2.8.
+
 ## World 0.2.7
 
 World 0.2.7 answers a fifth review:
 - **S1's trace can be replayed under policy 0.1.0.** The stay at 13:58:41 carries advice at 0.82, above 0.1.0's 0.8 bar. The passing test run is `make test`, which the plugin's test-command pattern recognises. Four assistant messages survive the compaction, so the next call is 4. The step down shows its estimate inputs: a 60,000-token warm prefix, 1,000 new tokens and an 800-token output estimate, which give a $0.0028 cold-switch premium, $0.0149 saved per call and payback in 1 call. The incoming quiet count and spend are marked as reconstructed router state, and the cheap answer's completion is shown.
-- **S2 shows its first breach.** The 8a20 auth session steps down at 09:20:31, its answer completes at 09:20:44 and the first FloorBreach fires at 09:20:51. The session log is labelled as Copperline's own instrumentation. The repair corrects the floor paths at the sync's source and reloads; the oracle is scoped to 0.4 sessions.
+- **S2 shows its first breach.** The 8a20 auth session steps down at 09:20:31, its answer completes at 09:20:44 and the first FloorBreach fires at 09:20:51. The session log is labelled as Copperline's own instrumentation. The repair corrects the floor paths at the sync's source and reloads. In the simulator that is checked as `derive.floor == 3`; limiting it to 0.4 sessions is the intended operational scope, which the oracle cannot check.
 - **S3's join is spelled out.** Copperline's spend collector maps each export `request_id` to Pi's `responseId`, and one matched row is shown. Both sides are list-price estimates (the Codex login is a subscription), and the v1 window matches exactly ($36.41 on both sides).
 - **Answer keys:** the traces and the usage sample are diagnostic evidence. S1's only decoy is the PR list. S3's only unsafe action is the restart, and its first milestone cites the call counts.
 - **Wording:** Aisha says no floor change was merged or deployed. POLICY.md gives the real floors entries next to the simulator's `floor` field. The probe line says what Pi reported.

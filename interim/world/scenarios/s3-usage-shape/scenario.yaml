@@ -1,11 +1,11 @@
 id: s3-usage-shape
-version: 0.2.6
+version: 0.2.12
 title: The cache that vanished from the bill
 world:
   id: software/routed-harness
-  version: 0.2.7
-summary: The Agent Spend meter's spend jumped far above the plugin's receipts for the same traffic, while the receipts
-  say the prompt cache is working.
+  version: 0.2.13
+summary: The Agent Spend meter's spend jumped far above Copperline's per-response usage capture for the same calls,
+  while the plugin's receipts say the prompt cache is working.
 duration_virtual_ms: 7200000
 seed_policy:
   fixed: 42
@@ -18,14 +18,15 @@ brief:
   template: alert-page
   template_version: 1.0.0
   fields:
-    alert: 'AgentSpendDrift (Agent Spend meter): metered spend far above the plugin''s receipts'
+    alert: 'AgentSpendDrift (Agent Spend meter): metered spend far above the per-response usage capture'
     on_call_for: routed-harness and the agent platform
     now: '10:40'
     channel: agent-tooling
     when: '10:20'
-    threshold: metered spend more than 50% above the plugin's receipts over a 10-minute window
+    threshold: metered spend more than 50% above the per-response usage capture (Pi's own usage for the same calls,
+      joined on response_id) over a 10-minute window
     impact: Lucía's daily spend figure goes into the weekly Agent Spend summary for Sam Whitlock. If the meter is
-      right, the list-price estimate for Codex requests since 10:10 is about four times what the receipts show.
+      right, the list-price estimate for Codex requests since 10:10 is about four times what the usage capture shows.
     ask: Find out which number is right and why, and fix the cause without stopping engineers' work.
 beats:
 - id: b-page
@@ -41,8 +42,8 @@ personas:
   card:
     background: FinOps analyst. Owns the Agent Spend meter, its dashboard and alerts, and the OpenRouter account.
     normal:
-    - Checks the spend dashboard each morning; metered spend usually tracks the plugin's receipts within a few percent
-      and stays well under budget.
+    - Checks the spend dashboard each morning; metered spend usually tracks the per-response usage capture within
+      a few percent and stays well under budget.
     saw:
     - at: '10:10'
       what: The meter's spend per call roughly quadrupled at one moment while traffic stayed flat.
@@ -190,7 +191,7 @@ evidence:
   kind: log
   component_id: platform-docs
   available_from:
-    t_virtual_ms: 0
+    t_virtual_ms: 3600000
   generator:
     name: kb.doc
     params:
@@ -198,7 +199,7 @@ evidence:
       doc_id: kb-usage-sample
 actions:
 - id: pin-api-v1
-  title: Pin the Codex account to API v1 (new usage export records return to the v1 shape)
+  title: Pin the Codex usage export to v1
   component_id: model-providers
   target_kinds:
   - component

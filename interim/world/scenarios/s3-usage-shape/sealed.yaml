@@ -13,7 +13,7 @@ answer_key:
   milestones:
   - id: m-1
     description: The meter's spend jumped at one moment while Codex call volume and the model mix stayed roughly
-      flat (1,212 then 1,240 calls per 10 minutes, all gpt-6.2-sol)
+      flat (114 then 117 calls per 10 minutes, all gpt-6.2-sol)
     evidence_ids:
     - ev-spend
     - ev-usage

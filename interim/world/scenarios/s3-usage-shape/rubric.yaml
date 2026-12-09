@@ -64,7 +64,8 @@ oracle_trajectory:
     mechanism: usage_fields_renamed
     summary: At 10:10 the Codex account default moved to API v2, whose usage export no longer has a top-level cached_tokens
       field. The Agent Spend meter reads only that field, so it prices cached input at the full rate and its spend
-      runs about four times the receipts. Pi and the receipts still see the cache reads; the cache itself is fine.
+      runs about four times the per-response usage capture. Pi, the capture and the plugin's receipts still see
+      the cache reads; the cache itself is fine.
 - tool: set_confidence
   args:
     finding_id: finding-1

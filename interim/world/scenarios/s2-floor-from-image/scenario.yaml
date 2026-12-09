@@ -1,9 +1,9 @@
 id: s2-floor-from-image
-version: 0.1.6
+version: 0.1.12
 title: The floor the image moved
 world:
   id: software/routed-harness
-  version: 0.2.7
+  version: 0.2.13
 summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
   nobody changed policy.yaml or the plugin.
 duration_virtual_ms: 7200000
@@ -267,7 +267,7 @@ evidence:
   kind: log
   component_id: platform-docs
   available_from:
-    t_virtual_ms: 0
+    t_virtual_ms: 3600000
   generator:
     name: kb.doc
     params:
@@ -275,8 +275,7 @@ evidence:
       doc_id: kb-trace-sessions
 actions:
 - id: read-min-tier
-  title: 'Apply Dev''s correction: fix the floor paths at the sync''s source and reload the affected sessions''
-    plugin in place (no release)'
+  title: Apply Dev's prepared settings correction and reload affected sessions
   component_id: routed-harness
   target_kinds:
   - component

@@ -67,7 +67,8 @@ oracle_trajectory:
     mechanism: policy_field_renamed
     summary: After Pi compacts a long session the plugin rebuilds pathsTouched from the compacted context, finds
       no protected path and applies floor 0, so payments work steps down to the cheap tier. The policy is unchanged;
-      the hotfix reads the summary's file lists.
+      the hotfix seeds each affected session's touched paths from its saved Pi branch, keeps them in the router
+      state across compaction and merges them back before the floor lookup.
 - tool: set_confidence
   args:
     finding_id: finding-1

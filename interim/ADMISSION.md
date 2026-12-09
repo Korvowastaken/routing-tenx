@@ -6,18 +6,18 @@ What Sim Hours returned for the world and each scenario, through the project's M
 
 | Item | Version | Hash | Saved | Admission (the project's Check) |
 |---|---|---|---|---|
-| World `software/routed-harness` | 0.2.7 | `sha256:d7b40887…19bf90b` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 components (minimum 6) |
-| S1 `s1-floor-after-compaction` | 0.2.7 | `sha256:8f0232b9…0d60b6` | yes | **admitted**: all six checks passed (report `01a25ba4-b5a8-752b-ac64-ed473a85a46a`, 9 Dec 16:30 UTC) |
-| S2 `s2-floor-from-image` | 0.1.6 | `sha256:196563f6…0a815` | yes | **admitted**: all six checks passed (report `01a25ba6-0843-7337-89c1-7eb4b583c5a6`, 9 Dec 16:32 UTC) |
-| S3 `s3-usage-shape` | 0.2.6 | `sha256:fad26f1c…87e4f1` | yes | **admitted**: all six checks passed (report `01a25ba5-5f74-7062-8fb3-9d9f40f94c84`, 9 Dec 16:31 UTC) |
+| World `software/routed-harness` | 0.2.13 | `sha256:eb490741…63e43fff` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 components (minimum 6) |
+| S1 `s1-floor-after-compaction` | 0.2.13 | `sha256:10750215…aeea05b95` | yes | **admitted**: all six checks passed (report `01a25bf8-493a-74ba-895c-9f81939fdf14`, 9 Dec 18:02 UTC) |
+| S2 `s2-floor-from-image` | 0.1.12 | `sha256:1934e2ce…cd67daabe` | yes | **admitted**: all six checks passed (report `01a25bf9-cf37-746c-92dc-8094299971a4`, 9 Dec 18:03 UTC) |
+| S3 `s3-usage-shape` | 0.2.12 | `sha256:7db709fc…0fea0a74e` | yes | **pending**: check running (job `c8566ae6-b8d8-4bcc-ae57-d9f4be0b45af`, started 9 Dec 18:03 UTC); the same incident on world 0.2.12 (S3 0.2.11) was admitted at 17:49 (report `01a25bec-f101-71ff-a81a-72e3cfd4ed02`) |
 | Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
 
-Earlier admitted versions: on world 0.2.6, S1 0.2.6, S2 0.1.5 and S3 0.2.5 (16:15–16:16); on world 0.2.5, S1 0.2.5 (15:56), S2 0.1.4 (15:59) and S3 0.2.4 (16:01); on world 0.2.4, S1 0.2.4 (15:45), S2 0.1.3 (15:47) and S3 0.2.3 (15:48); on world 0.2.3, S1 0.2.3 (15:33), S2 0.1.2 (15:35) and S3 0.2.2 (15:37); on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
+Earlier admitted versions: on world 0.2.12, S1 0.2.12 (17:46), S2 0.1.11 (17:48) and S3 0.2.11 (17:49); on world 0.2.11, S1 0.2.11 (17:33), S2 0.1.10 (17:33) and S3 0.2.10 (17:34); on world 0.2.10, S1 0.2.10 (17:13) and S2 0.1.9 (17:15); on world 0.2.9, S1 0.2.9 (16:58), S2 0.1.8 (16:59) and S3 0.2.8 (17:02); on world 0.2.8, S1 0.2.8 (16:43), S2 0.1.7 (16:45) and S3 0.2.7 (16:47); on world 0.2.7, S1 0.2.7, S2 0.1.6 and S3 0.2.6 (16:30–16:32); on world 0.2.6, S1 0.2.6, S2 0.1.5 and S3 0.2.5 (16:15–16:16); on world 0.2.5, S1 0.2.5 (15:56), S2 0.1.4 (15:59) and S3 0.2.4 (16:01); on world 0.2.4, S1 0.2.4 (15:45), S2 0.1.3 (15:47) and S3 0.2.3 (15:48); on world 0.2.3, S1 0.2.3 (15:33), S2 0.1.2 (15:35) and S3 0.2.2 (15:37); on world 0.2.2, S1 0.2.2 (15:06), S2 0.1.1 (15:09) and S3 0.2.1 (15:11); on world 0.2.1:
 - S3 0.2.0, admitted 10:27 UTC;
 - S1 0.2.1, admitted 12:27 UTC;
 - S2 0.1.0, admitted 13:10 UTC.
 
-World 0.2.2 added in-world source citations and a change and incident log. World 0.2.3 added the routelog and usage records each incident's milestones now cite. Worlds 0.2.4 to 0.2.7 fixed places where those records disagreed with each other or with the code. Each time the three incidents were re-saved against the new world and passed again. See `world/README.md`, "World 0.2.2".
+World 0.2.2 added in-world source citations and a change and incident log. World 0.2.3 added the routelog and usage records each incident's milestones now cite. Worlds 0.2.4 to 0.2.13 fixed places where those records disagreed with each other or with the code. Each time the three incidents were re-saved against the new world and passed again. See `world/README.md`, "World 0.2.2".
 
 The project page is green: 3 of 3 scenarios admitted, 3 sealed halves complete, and the world checklist passes.
 

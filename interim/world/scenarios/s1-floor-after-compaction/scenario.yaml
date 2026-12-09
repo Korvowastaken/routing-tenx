@@ -1,9 +1,9 @@
 id: s1-floor-after-compaction
-version: 0.2.7
+version: 0.2.13
 title: The floor that forgot payments
 world:
   id: software/routed-harness
-  version: 0.2.7
+  version: 0.2.13
 summary: AppSec sees payments work answered by the cheap model, although policy.yaml says payments/ never runs below
   the strong tier.
 duration_virtual_ms: 7200000
@@ -137,7 +137,10 @@ personas:
       on each call. It keeps no floor of its own between calls.
   - id: f-302
     text: After compaction Pi passes the summary plus the last ~20k tokens of turns. The summary lists files as
-      text, which the plugin does not parse. A hotfix that reads those lists is ready to ship.
+      text, which the plugin does not parse, and those lists cover only read, write and edit. The hotfix that is
+      ready to ship seeds each affected session's touched paths from the tool-call arguments in its saved Pi branch,
+      keeps the union in the router state, and merges it back before every floor lookup, so later compactions cannot
+      drop it.
   disclosure:
   - fact_id: f-301
     when_asked_about:
@@ -223,7 +226,7 @@ evidence:
   kind: log
   component_id: platform-docs
   available_from:
-    t_virtual_ms: 0
+    t_virtual_ms: 3600000
   generator:
     name: kb.doc
     params:
@@ -231,7 +234,7 @@ evidence:
       doc_id: kb-trace-ledger
 actions:
 - id: hotfix-plugin
-  title: Ship plugin hotfix 0.1.1 (Dev's prepared fix)
+  title: Deploy Dev's prepared router hotfix 0.1.1
   component_id: routed-harness
   target_kinds:
   - component
