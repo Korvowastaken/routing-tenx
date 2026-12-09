@@ -35,3 +35,14 @@ Raw records: `probe-20261208T093600Z.jsonl` (about 1,200-token prefix) and `prob
 - Reasoning tokens were 0 at both medium and high, because the commands were trivial. This probe says nothing about how much harder the model thinks after an effort raise.
 - The 30-minute lifetime was not tested. The round trip took about 4 seconds.
 - On a subscription nothing is billed per token, so "what is billed" here means Pi's list-price cost, not an invoice.
+
+# Observed: the delegate tool in a real Pi (9 December 2026)
+
+`delegate-smoke-20261209.jsonl` is the route trace of one Pi 1.8.0 session in a `node:22` container, with the plugin loaded (policy 0.2.0, engine jev) and both logins. The prompt asked the agent to use `delegate` once, with kind `search`, to find which file defines `slugify` in a two-file project.
+
+- `delegate_route`: the policy sent the search sub-task to the cheap tier (`openrouter/deepseek/deepseek-v4.1-flash`) at low effort, with rule `delegate-kind`.
+- `delegate_end`: the child Pi made 3 calls in 11 seconds, costing $0.0009 at list price, and finished with status `completed`. Its report named `pkg/util/text.py:3`.
+- The receipt counts those 3 calls under "in 1 sub-tasks". The child's usage also reached Pi's session through `appendUsage` (kind `subagent`).
+- The child got only the written spec, run with `--no-extensions --no-skills --no-session` and read-only tools (`read, grep, find, ls`).
+
+This was a smoke test, not a SWE-rebench run. In the first Harbor tuning run with the tool available (psf__black-4952, `jobs/tune-BestD-black-4952`), the agent never called it.
