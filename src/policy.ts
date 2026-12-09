@@ -78,6 +78,10 @@ function pAround(p: Policy, a: Advice, have: number, dir: 1 | -1): number {
   return r >= 0 && (dir > 0 ? r > have : r < have) ? a.confidence : 0;
 }
 
+function lowerEffort(e: Effort): Effort {
+  return EFFORTS[Math.max(EFFORTS.indexOf(e) - 1, EFFORTS.indexOf("low"))];
+}
+
 function raiseEffort(e: Effort): Effort {
   return EFFORTS[Math.min(EFFORTS.indexOf(e) + 1, EFFORTS.indexOf("high"))];
 }
@@ -115,6 +119,7 @@ export function decide(x: DecideInput): DecideOutput {
   // The wait between switches only applies once a switch has happened.
   const tooSoon = s.switches > 0 && s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches;
   const engineUp = probAbove >= bars.stepUp;
+  const slow = f.medianLatencySec !== null && f.medianLatencySec > p.latencyTargetSeconds;
   const upReason = [
     engineUp ? `the ${advice.engine} engine gives a stronger tier ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
     signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
@@ -179,8 +184,12 @@ export function decide(x: DecideInput): DecideOutput {
       rule = "step-down";
       why = `Quiet for ${s.quietCalls} calls and the switch pays back in ${payback} call(s): move down to ${tier}.`;
     }
+  } else if (slow && EFFORTS.indexOf(s.effort) > EFFORTS.indexOf("low") && prices.models[cur.prices].effortChangeKeepsCache) {
+    effort = lowerEffort(s.effort);
+    rule = "latency-effort-down";
+    why = `Calls on ${cur.name} take ${f.medianLatencySec!.toFixed(0)} s (median of the last 5), over the ${p.latencyTargetSeconds} s target, and nothing calls for a stronger model: lower effort to ${effort}, which keeps the cache.`;
   } else if (advice.effort !== s.effort && advice.confidence >= bars.stepDown
-    && (EFFORTS.indexOf(advice.effort) > EFFORTS.indexOf(s.effort) || s.quietCalls >= p.stepDown.quietCalls)) {
+    && (EFFORTS.indexOf(advice.effort) > EFFORTS.indexOf(s.effort) ? !slow : s.quietCalls >= p.stepDown.quietCalls)) {
     effort = advice.effort;
     rule = "effort-only";
     why = `Same tier, effort ${s.effort} → ${effort} as the ${advice.engine} engine suggests.`;

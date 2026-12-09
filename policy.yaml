@@ -1,6 +1,6 @@
 # Copperline routing policy. POLICY.md explains every rule in plain words.
 # The engine only gives advice. This file decides.
-version: 0.2.0
+version: 0.3.0
 
 # Tiers, cheapest first. Each tier names one model as provider/model-id, as Pi knows it,
 # and the price-sheet entry (prices.yaml) used to estimate its cost.
@@ -20,8 +20,9 @@ pinnedModel: openai-codex/gpt-6.2-sol
 # Spend limits, in list-price US dollars per task.
 costCeilingPerTask: 3.00
 
-# Soft target for the median time of one model call, in seconds. When the current
-# model is slower than this and nothing forces a higher tier, the policy lowers effort.
+# Soft target for the time of one model call, in seconds. When the median of the current
+# model's last 5 calls is slower than this, nothing calls for a stronger model, and the
+# model keeps its cache when effort changes, the policy lowers effort one step (not below low).
 latencyTargetSeconds: 60
 
 # Work in these paths never runs below the named tier, whatever the engine or the task

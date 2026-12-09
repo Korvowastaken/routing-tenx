@@ -108,4 +108,20 @@ describe("policy", () => {
     expect(decision.rule).toBeTruthy();
     expect(decision.why.length).toBeGreaterThan(10);
   });
+  it("lowers effort when calls run over the latency target, keeping the model", () => {
+    const slow = features({ medianLatencySec: policy.latencyTargetSeconds + 30 });
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, effort: "high" }),
+      features: slow, advice: advice(strong.name, 0.9, "high") });
+    expect(decision.rule).toBe("latency-effort-down");
+    expect(decision.to).toMatchObject({ tier: strong.name, effort: "medium" });
+    // and does not raise it straight back while still slow
+    const next = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, effort: "low" }),
+      features: slow, advice: advice(strong.name, 0.9, "medium") });
+    expect(next.decision.to.effort).toBe("low");
+  });
+  it("does not lower effort for latency on a model that loses its cache on effort changes", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name, effort: "medium" }),
+      features: features({ medianLatencySec: policy.latencyTargetSeconds + 30 }), advice: advice(cheap.name, 0.9) });
+    expect(decision.rule).not.toBe("latency-effort-down");
+  });
 });

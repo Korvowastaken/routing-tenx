@@ -14,6 +14,9 @@ export interface PiMessage {
   toolCallId?: string;
   isError?: boolean;
   usage?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  provider?: string;
+  model?: string;
+  durationMs?: number; // how long the model call took (assistant messages)
 }
 
 const TEST_COMMAND = /\b(pytest|py\.test|tox|nox|unittest|npm (run )?test|pnpm test|yarn test|go test|cargo test|mvn test|gradle test|jest|vitest|make test)\b/;
@@ -126,6 +129,12 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     prefixTokens = 0; // first call: nothing cached, everything is new
   }
 
+  // Median time of the last 5 calls on the model that answered last, for the latency target.
+  const answered = messages.filter((m) => m.role === "assistant" && typeof m.durationMs === "number");
+  const lastModel = answered.at(-1) ? `${answered.at(-1)!.provider}/${answered.at(-1)!.model}` : null;
+  const times = answered.filter((m) => `${m.provider}/${m.model}` === lastModel).slice(-5).map((m) => m.durationMs! / 1000).sort((a, b) => a - b);
+  const medianLatencySec = times.length ? (times.length % 2 ? times[(times.length - 1) / 2] : (times[times.length / 2 - 1] + times[times.length / 2]) / 2) : null;
+
   const firstUser = messages.find((m) => m.role === "user");
   return {
     callIndex: assistantCalls,
@@ -135,6 +144,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     signals,
     firing,
     editsSincePassingTests,
+    medianLatencySec,
     taskText: firstUser ? textOf(firstUser.content) : "",
     recent: extractRecent(messages),
   };

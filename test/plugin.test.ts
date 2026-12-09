@@ -69,6 +69,7 @@ for (const [i, text] of ["looking", "parse() is in src/a.py:12"].entries())
     expect(`${pi.usage[0].provider}/${pi.usage[0].model}`).toBe(policy.tiers[0].model);
 
     await pi.emit("session_compact", { reason: "threshold" });
+    await pi.commands.route.handler("why 3", pi.ctx);
     await pi.commands.route.handler("off", pi.ctx);
     const off = await pi.vm.route({ messages: msgs, thinkingLevel: "medium", reason: "user", state }, pi.ctx);
     expect(`${off.model.provider}/${off.model.id}`).toBe(policy.pinnedModel);
@@ -87,6 +88,11 @@ for (const [i, text] of ["looking", "parse() is in src/a.py:12"].entries())
     const receipt = lines.find((l) => l.kind === "receipt");
     expect(receipt.delegations).toBe(1);
     expect(receipt.delegateCalls).toBe(2);
+    expect(receipt.cacheHitRate).toBeGreaterThan(0);
+    const why = lines.find((l) => l.kind === "command" && l.args === "why 3");
+    expect(why.reply.split("\n")).toHaveLength(3);
+    expect(why.reply).toMatch(/^Call \d+: /);
+    expect(why.reply).toMatch(/stay \$\d/);
     for (const d of lines.filter((l) => l.kind === "decision")) expect(d.why).toBeTruthy();
     delete process.env.ROUTE_TRACE_DIR;
   });

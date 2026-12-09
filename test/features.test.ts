@@ -57,4 +57,10 @@ describe("run signals", () => {
     expect(f.prefixTokens).toBe(0);
     expect(f.taskText).toBe("hello");
   });
+  it("takes the median time of the last model's recent calls", () => {
+    const a = (model: string, s: number): PiMessage => ({ role: "assistant", provider: "p", model, durationMs: s * 1000, content: [] });
+    const f = extractFeatures([{ role: "user", content: "x" }, a("big", 200), a("small", 10), a("small", 30), a("small", 20)], policy);
+    expect(f.medianLatencySec).toBe(20);
+    expect(extractFeatures([{ role: "user", content: "x" }], policy).medianLatencySec).toBe(null);
+  });
 });

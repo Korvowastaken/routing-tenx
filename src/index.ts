@@ -39,6 +39,7 @@ interface CallRecord {
   listUsd: number;
   pinnedUsd: number; // the same tokens priced at the pinned model, for the receipt
   delegate?: boolean; // made by a delegate child process, not the main session
+  billedUsd: number; // what the provider billed per token (OpenRouter reports it); 0 on a subscription
 }
 
 export default function (pi: ExtensionAPI) {
@@ -75,6 +76,7 @@ export default function (pi: ExtensionAPI) {
   let spentUsd = 0;
   let trace: TraceWriter | undefined;
   let lastDecision: Decision | undefined;
+  const recentDecisions: Decision[] = [];
   let switches = 0;
   let delegations = 0;
   const calls: CallRecord[] = [];
@@ -86,6 +88,9 @@ export default function (pi: ExtensionAPI) {
     return prices.models[id];
   };
   const pinnedPrices = () => pricesFor(policy.pinnedModel);
+  // Per-token spend: $0 on a subscription, else the provider's billed figure when it reports one.
+  const billed = (provider: string, u: any, estimate: number) =>
+    subscription.has(provider) ? 0 : u?.cost?.totalFromProvider ? u.cost.total : (u?.cost?.total ?? estimate);
 
   const find = (ctx: ExtensionContext, full: string) => {
     const i = full.indexOf("/");
@@ -135,6 +140,8 @@ export default function (pi: ExtensionAPI) {
         state: prev ? { ...prev, spentUsd } : undefined,
       });
       lastDecision = decision;
+      recentDecisions.push(decision);
+      if (recentDecisions.length > 50) recentDecisions.shift();
       if (decision.switched) switches++;
       trace?.write("decision", { reason: request.reason, ...decision });
 
@@ -156,7 +163,7 @@ export default function (pi: ExtensionAPI) {
     const pinnedUsd = pp ? actualCost(pp, usage) : listUsd;
     spentUsd += listUsd;
     const tier = policy.tiers.find((t) => t.model === full)?.name ?? null;
-    calls.push({ model: full, tier, usage, listUsd, pinnedUsd });
+    calls.push({ model: full, tier, usage, listUsd, pinnedUsd, billedUsd: billed(m.provider, m.usage, listUsd) });
     trace?.write("usage", { model: full, tier, thinkingLevel: m.thinkingLevel, usage, listUsd, piCostUsd: m.usage.cost?.total, durationMs: m.durationMs });
   });
 
@@ -185,7 +192,9 @@ export default function (pi: ExtensionAPI) {
     }
     const listUsd = calls.reduce((a, c) => a + c.listUsd, 0);
     const pinnedUsd = calls.reduce((a, c) => a + c.pinnedUsd, 0);
-    const perTokenUsd = calls.filter((c) => !subscription.has(c.model.split("/")[0])).reduce((a, c) => a + c.listUsd, 0);
+    const perTokenUsd = calls.reduce((a, c) => a + c.billedUsd, 0);
+    const prompt = calls.reduce((a, c) => a + c.usage.input + c.usage.cacheRead + c.usage.cacheWrite, 0);
+    const cacheHitRate = prompt ? calls.reduce((a, c) => a + c.usage.cacheRead, 0) / prompt : 0;
     return {
       policyVersion: policy.version,
       engine: engineName,
@@ -197,9 +206,10 @@ export default function (pi: ExtensionAPI) {
       byModel,
       listUsd,
       pinnedSameTokensUsd: pinnedUsd,
+      cacheHitRate,
       routerUsd,
       paidUsd: perTokenUsd + routerUsd,
-      note: `listUsd prices every agent call at list price. paidUsd is what was billed per token: calls on ${[...subscription].join(", ")} ran on a subscription and count $0 there; the rest, plus the router's own Jev calls, are billed. pinnedSameTokensUsd prices the same tokens at the pinned model and ignores the cache misses that model would not have had.`,
+      note: `listUsd is an estimate: every call's tokens at the list prices in prices.yaml. paidUsd is what was billed per token: calls on ${[...subscription].join(", ")} ran on a subscription and count $0; the rest use the amount the provider reported billing, plus the router's own Jev calls. pinnedSameTokensUsd prices the same tokens at the pinned model and ignores the cache misses that model would not have had.`,
     };
   }
 
@@ -209,7 +219,8 @@ export default function (pi: ExtensionAPI) {
       `${r.calls} calls (${r.delegateCalls} in ${r.delegations} sub-tasks), ${r.switches} model switches, list-price estimate $${r.listUsd.toFixed(4)}, paid per token $${r.paidUsd.toFixed(4)} (router's own calls $${r.routerUsd.toFixed(4)}; ${[...subscription].join(", ")} on subscription)`,
       ...Object.entries(r.byModel).map(([m, b]) =>
         `  ${m}: ${b.calls} calls, $${b.listUsd.toFixed(4)}, cache read ${b.cacheRead}, cache write ${b.cacheWrite}, output ${b.output}`),
-      `Same tokens on the pinned model ${policy.pinnedModel}: $${r.pinnedSameTokensUsd.toFixed(4)}`,
+      `Cache hit rate ${(100 * r.cacheHitRate).toFixed(1)}% (cache reads ÷ prompt tokens)`,
+      `Estimate, same tokens on the pinned model ${policy.pinnedModel} (configuration A): $${r.pinnedSameTokensUsd.toFixed(4)}`,
     ];
     return lines.join("\n") + "\n";
   }
@@ -249,7 +260,7 @@ export default function (pi: ExtensionAPI) {
         const usd = p ? actualCost(p, usage) : (m.usage.cost?.total ?? 0);
         listUsd += usd;
         spentUsd += usd;
-        calls.push({ model: full, tier, usage, listUsd: usd, pinnedUsd: pp ? actualCost(pp, usage) : usd, delegate: true });
+        calls.push({ model: full, tier, usage, listUsd: usd, pinnedUsd: pp ? actualCost(pp, usage) : usd, delegate: true, billedUsd: billed(m.provider, m.usage, usd) });
         trace?.write("usage", { model: full, tier, delegate: true, usage, listUsd: usd, piCostUsd: m.usage.cost?.total });
         try {
           pi.appendUsage({ kind: "subagent", provider: m.provider, model: m.model, usage: m.usage, note: `delegate ${params.kind}` } as any);
@@ -258,15 +269,23 @@ export default function (pi: ExtensionAPI) {
       trace?.write("delegate_end", { subtask: params.kind, model: route.model, status: res.status, turns: res.turns, listUsd, durationMs: res.durationMs,
         stderrTail: res.status === "completed" ? undefined : res.stderr.slice(-1500) });
       const out = res.output.length > 12_000 ? res.output.slice(0, 12_000) + "\n[report cut at 12,000 characters]" : res.output;
-      const footer = `[delegate ${params.kind}: ${route.model} at ${route.effort}, ${res.turns} calls, ${(res.durationMs / 1000).toFixed(0)}s, list-price ${listUsd.toFixed(4)}, ${res.status}]`;
+      const footer = `[delegate ${params.kind}: ${route.model} at ${route.effort}, ${res.turns} calls, ${(res.durationMs / 1000).toFixed(0)}s, list-price $${listUsd.toFixed(4)}, ${res.status}]`;
       const body = res.status === "completed" ? out || "(the sub-agent returned no report)"
         : `The sub-task ${res.status}. ${out ? "Last report:\n" + out : ""}${res.stderr ? "\nError output (tail):\n" + res.stderr.slice(-1500) : ""}`;
       return { content: [{ type: "text", text: `${body}\n\n${footer}` }], details: { route, status: res.status, turns: res.turns, listUsd } };
     },
   } as any);
 
+  function explain(d: Decision): string {
+    const move = d.switched ? `switched ${d.from?.tier} → ${d.to.tier}` : d.effortChanged ? `effort ${d.from?.effort} → ${d.to.effort}` : `stayed on ${d.to.tier}`;
+    const cost = d.estimates.stay
+      ? ` Estimated next call: stay $${d.estimates.stay.usd.toFixed(4)}${d.estimates.candidates.map((c) => `, ${c.tier} $${c.usd.toFixed(4)}${c.cacheWarm ? "" : " (cold cache)"}`).join("")}.`
+      : "";
+    return `Call ${d.callIndex}: ${move} (${d.to.model}, ${d.to.effort}). ${d.why}${cost}`;
+  }
+
   pi.registerCommand("route", {
-    description: "Router: /route [status|off|on|engine <rules|jev>|why|receipt]",
+    description: "Router: /route [status|off|on|engine <rules|jev>|why [n]|receipt]",
     handler: async (args, ctx) => {
       const [cmd, arg] = args.trim().split(/\s+/);
       const say = (s: string) => {
@@ -288,9 +307,13 @@ export default function (pi: ExtensionAPI) {
           engineName = arg;
           say(`Engine: ${arg}. The policy is unchanged.`);
           break;
-        case "why":
-          say(lastDecision ? `${lastDecision.rule}: ${lastDecision.why}` : "No decision yet.");
+        case "why": {
+          // /route why [n]: the latest n decisions in plain words (default 5).
+          const n = Math.max(1, Math.min(50, Number(arg) || 5));
+          const ds = recentDecisions.slice(-n);
+          say(ds.length ? ds.map(explain).join("\n") : "No decision yet.");
           break;
+        }
         case "receipt":
           say(receiptText(receipt()));
           break;
