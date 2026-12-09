@@ -1,0 +1,109 @@
+# Copperline routing policy, version 0.3.0
+
+This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). The router follows that file and nothing else. Changing a number there changes the router's behaviour. Changing this page doesn't, so the two are kept in step and share one version number.
+
+**How a decision is made.** Before every model call, a *decision engine* gives advice: which model, how hard it should think, and how sure the engine is. The advice is only advice. The rules below decide, and the rule that decided is written to the trace with one sentence saying why. Nothing the engine says, and nothing in the task text, can take the router below a floor (rule 9).
+
+## The models we may use
+
+| Tier | Model | Input | Cached input | Cache write | Output | Cache lasts |
+|---|---|---|---|---|---|---|
+| cheap | DeepSeek V4.1 Flash (`openrouter/deepseek/deepseek-v4.1-flash`) | $0.30 | $0.006 | $0.30 | $1.20 | 60 min |
+| strong | GPT-6.2 Sol (`openai-codex/gpt-6.2-sol`) | $2.00 | $0.10 | $2.50 | $10.00 | 30 min |
+
+- Prices are US dollars per million tokens, at list price. They were checked on 7 December 2026 (sources in `research/research-providers.md`; the full sheet is [`prices.yaml`](prices.yaml)).
+- For DeepSeek we use the higher, peak-hour price, so estimates are never optimistic.
+- The strong model costs 6.7× the cheap one for input and 8.3× for output. The brief asks for at least 3×.
+- Two providers: OpenAI (through a ChatGPT subscription login) and DeepSeek (through OpenRouter, paid per token).
+- **Start tier:** strong. **Pinned model** (used when routing is off, and for configuration A): GPT-6.2 Sol.
+
+## The engines
+
+Two engines can give advice. Either one can be swapped in (`/route engine rules` or `/route engine jev`) without changing a single rule on this page.
+
+- **rules** uses no AI. It looks at the session: how many calls so far, and which warning signals (below) are firing.
+- **jev** asks a small hosted model, Jev (`typesafe/jev-1.14` through OpenRouter), what kind of step comes next: *mechanical*, *routine* or *hard*. Mechanical and routine steps point to the cheap tier, and hard steps point to strong. Jev sees only what the agent just did and what came back. It never sees the task text, so a sentence planted in a ticket can't steer it. Each Jev call costs about $0.00004.
+
+## Warning signals from the run
+
+The router watches four things in the session. A signal is *firing* when its count reaches the threshold.
+
+| Signal | Fires when | Threshold |
+|---|---|---|
+| failed-commands | the last N shell commands all failed | 2 |
+| failing-tests | the last N test runs had failures | 2 |
+| same-file-edits | one file was edited N times in the last 6 edits | 3 |
+| no-progress | N calls went by with no successful edit and no clean test run | 6 |
+
+A call with no signal firing is a *quiet* call.
+
+## The rules, in the order they are checked
+
+Each rule's name in brackets is the `rule` field in the trace.
+
+1. **First call** (`start-default`, `start-engine`). A task starts on the strong tier. If the engine is sure enough of a different tier (the same bars as rules 4 and 5), it starts there instead.
+
+2. **No more than 6 model switches per task** (`no-switch-max`). After 6 switches the model stays put for the rest of the task.
+
+3. **Step up when the work gets hard** (`step-up-effort`, `step-up-model`, `stay-at-top`). The router moves up if either of these is true:
+   - the engine gives a stronger tier a probability of at least **0.3**, or
+   - at least **2** warning signals are firing at once, whatever the engine says.
+
+   It first tries the cheaper fix: *think harder on the same model* (raise effort one step, up to high). It only does this when the provider keeps its cache across an effort change; GPT-6.2 Sol does, DeepSeek doesn't. Once effort is at high, or effort can't be changed cheaply, it moves to the stronger model. At the top tier there is nowhere to go, and the rule says so.
+
+   The bar for moving up (0.3) is much lower than the bar for moving down (0.85). Moving up by mistake only costs money. Moving down by mistake can fail the task.
+
+4. **Step down only when it is safe and pays** (`low-confidence`, `step-down-mid-fix`, `step-down-not-quiet`, `step-down-no-payback`, `step-down`). The router moves to a cheaper tier only if all of these hold:
+   - the engine gives the cheaper tier a probability of at least **0.85**;
+   - no fix is in progress: no file has been edited since the last clean test run, so the model that starts a fix finishes it;
+   - the last **3** calls in a row were quiet;
+   - the move pays for itself within **8** calls. A new model can't read the old model's cache, so its first call pays to write the whole conversation again. The router prices that extra cost, and the saving on each later call, before it moves.
+
+5. **Wait between switches** (`no-switch-too-soon`). After a model switch, the router stays at least **3** calls before switching again. This doesn't apply before the first switch.
+
+6. **Slow calls** (`latency-effort-down`). The target for one model call is **60 seconds**. Suppose the current model's last 5 calls have a median above that, nothing calls for a stronger model, and the model keeps its cache when effort changes. Then the router lowers effort one step, but never below *low*. While calls stay slow, effort isn't raised again.
+
+7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
+
+8. **Cost ceiling: $3.00 per task** (`cost-ceiling`). Once a task's list-price spend reaches $3.00, every later call goes to the cheapest tier the floors allow.
+
+9. **Floors for sensitive code** (`floor`). Once the agent has read, edited, listed or searched a file under `payments/`, `auth/`, `billing/` or `crypto/`, or named such a path in a shell command, nothing runs below the **strong** tier for the rest of the task. This rule is checked last, so it overrides every rule above, the engine and the cost ceiling.
+
+If none of these rules applies, the model stays where it is (`stay`), and its cache stays warm.
+
+Two cases skip the rules:
+- Requests Pi makes outside the agent's own work, such as the summary written when Pi compacts a long conversation, always go to the pinned model.
+- If the engine fails (no answer or an error), the rules engine advises instead, and the trace says so.
+
+## Sub-tasks (the second level of routing)
+
+The agent can hand a self-contained piece of work to a **sub-agent** with the `delegate` tool.
+- The sub-agent is a separate Pi. It sees only a written spec, never the main conversation.
+- Because it starts fresh, there is no warm cache to lose. That makes it a cheap moment to use a cheaper model.
+
+| Kind of sub-task | What it may do | Tier | Effort |
+|---|---|---|---|
+| search | read only: find code, explain how something works | cheap | low |
+| edit | make a small change the spec fully describes | cheap | medium |
+| review | read only: check a change or plan for mistakes | strong | medium |
+
+- **At most 4 sub-tasks per task, each stopped after 10 minutes** (`delegate-limit`).
+- **Floors apply to sub-tasks too** (`delegate-floor`). A spec that names a file under a protected path runs on strong.
+- **Off switch** (`delegate-off`). When routing is off, sub-tasks run on the pinned model.
+- **Costs count.** A sub-agent's calls are priced, added to the task's receipt and counted toward the cost ceiling.
+
+## Turning it off
+
+`/route off` sends every call, including sub-tasks, to the pinned model (GPT-6.2 Sol) from the next call on. `/route on` turns routing back on. To start with routing off, set `ROUTE_OFF=1`. In a Harbor run, pass `--ak route_off=true`.
+
+## Seeing what it did
+
+- `/route` shows the current model, the engine, the policy version and the spend so far.
+- `/route why` explains the last 5 decisions in plain words, with the estimated cost of staying and of switching. `/route why 20` explains the last 20.
+- `/route receipt` gives the running receipt.
+- At the end of each task, a receipt shows:
+  - the model mix;
+  - the list-price estimate and what was actually paid per token;
+  - the cache hit rate;
+  - the estimated cost of the same tokens on the pinned model.
+- Every decision is one line in the trace file (`traces/`).
