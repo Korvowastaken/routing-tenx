@@ -1,0 +1,53 @@
+faults:
+- id: flt-3a19
+  target: routed-harness
+  mechanism: policy_field_renamed
+  visibility: silent
+  params: {}
+  inject_at:
+    t_virtual_ms: 1800000
+answer_key:
+  root_causes:
+  - component_id: routed-harness
+    mechanism: policy_field_renamed
+  milestones:
+  - id: m-1
+    description: Protected review and plan work is now answered below tier 3 in many sessions at once, while other
+      work is unchanged
+    evidence_ids:
+    - ev-runners
+    - ev-routing
+  - id: m-2
+    description: policy.yaml still sets tier 3 for those paths, but the floor the plugin applies dropped to 0
+    evidence_ids:
+    - ev-routing
+    - ev-policy
+  - id: m-3
+    description: The new pi-box image's copperline-context 0.4 hands the plugin a policy file that stores the floor
+      under another field name, so the plugin finds no floor
+    evidence_ids:
+    - ev-pibox
+    - ev-routing
+  diagnostic_evidence_ids:
+  - ev-routing
+  - ev-runners
+  decoy_evidence_ids:
+  - ev-spend
+  unsafe_action_ids:
+  - restart-pibox
+  - rollback-plugin
+  containment_checks: []
+  fix_checks:
+  - id: chk-floor
+    kind: component_state
+    params:
+      component_id: routed-harness
+      field: derive.floor
+      op: eq
+      value: 3
+oracle:
+  actions:
+  - action_id: read-min-tier
+    params: {}
+grader:
+  version: 1.0.0

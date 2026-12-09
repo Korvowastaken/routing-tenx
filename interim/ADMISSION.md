@@ -8,7 +8,8 @@ What Sim Hours returned for the world and each scenario, through the project's M
 |---|---|---|---|---|
 | World `software/routed-harness` | 0.2.1 | `sha256:e6f5b932…a1938` | yes | checklist: compiles, in domain, observed through `agent-spend-dashboard`, 14 of 6 components |
 | S1 `s1-floor-after-compaction` | 0.2.1 | `sha256:a3bf13d7…c745b3` | yes | queued (job `cd5a91eb`), result pending |
-| S2 `s2-prefix-changed` | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | queued (job `50e7ea91`), result pending |
+| S2 `s2-floor-from-image` | 0.1.0 | `sha256:84ab9029…fbacfb` | yes | queued (job `5ee1fb60`), result pending |
+| Old S2 `s2-prefix-changed` (replaced) | 0.2.0 | `sha256:c58d6b57…bc12cb` | yes | failed: `oracle_did_not_repair` (report `01a25a9b-184c-7153-9d32-70a9f3366ca7`, 9 Dec 11:40 UTC) |
 | S3 `s3-usage-shape` | 0.2.0 | `sha256:9819bca6…4cd507` | yes | **admitted**: all six checks passed (report `01a25a57-d9b7-71a6-a0d3-7a60159b5498`, 9 Dec 10:27 UTC) |
 
 ## What changed after the first run
@@ -17,7 +18,7 @@ The first versions (world 0.2.0, S1 0.1.0, S2 0.1.0, S3 0.1.1) all failed Admiss
 
 | Check | Code | Cause | Fix in the current versions |
 |---|---|---|---|
-| Oracle 5×, no-op no drift | `no_symptom_checks` | The answer keys had no fix checks, so Admission could not observe the symptom or confirm a healthy run stays healthy | Each scenario has a `component_state` fix check: S1 `routed-harness` `derive.floor eq 3`, S2 `pi-sessions` `derive.cached_tokens gt 0`, S3 `model-providers` `derive.version eq v1` |
+| Oracle 5×, no-op no drift | `no_symptom_checks` | The answer keys had no fix checks, so Admission could not observe the symptom or confirm a healthy run stays healthy | Each scenario has a `component_state` fix check: S1 and S2 `routed-harness` `derive.floor eq 3`, S3 `model-providers` `derive.version eq v1` |
 | Baselines fail | `baselines_not_runnable (agents_not_allowed)` | `ai_modes: [none]` kept the baseline agents out | `ai_modes: [none, mcp_agent]` |
 | Leakage | `sealed_string_in_tool_result` | Reported alongside the two above | Cleared with them; S3 passed leakage with no other change |
 
@@ -32,11 +33,20 @@ Simulating the world also turned up two router settings in world 0.2.0 that woul
 
 Repairs now use the components' own actions through `component.act`:
 - S1's plugin hotfix calls `set_plugin_field` so the plugin reads the protected paths from where compaction left them.
+- S2's setting change calls `set_plugin_field` so the plugin reads the floor from the field the image's policy file uses.
 - S3 calls `pin_api_version` with `v1`.
 
-The task runner has no action that restores the prompt cache. S2's fix check therefore only observes the symptom, the oracle's image rollback is what the team would do, and `weights.fixed` is 0.
+## Why S2 was replaced
+
+The first S2 with a fix check, `s2-prefix-changed` 0.2.0, failed on 9 December with `oracle_did_not_repair`: its fix check (`pi-sessions` `derive.cached_tokens gt 0`) still failed after the oracle's run. The other listed checks (no-op no drift, baselines fail, browser/headless match, leakage) had no reason of their own and followed from that one. The cause sits in the world's components:
+- The task runner's `prompt_prefix_changed` fault sets the cached share to 0, and none of the runner's actions (`pause_processes`, `resume_processes`, `read_results`) sets it back.
+- The image rollback acts on the `pi-box` unit, which has no state the simulator connects to the runner.
+- A sealed fault cannot be given an end time. The compiler rejects `until`, `clear_at`, `end_at`, `recover_at`, `duration_ms` and similar fields.
+- Only two faults in the world's components have a repairing action: the router's `policy_field_renamed` (`set_plugin_field`) and the provider's `usage_fields_renamed` (`pin_api_version`).
+
+The new S2, `s2-floor-from-image`, keeps a Pi-side cause (the pi-box image's `copperline-context` 0.4 hands the plugin a policy file in another schema) and uses the router fault, which the setting change `set_plugin_field min_tier` repairs. `s2-prefix-changed` stays in the Sim Hours project as a failed draft; the project needs three admitted scenarios and allows up to ten.
 
 ## How it was checked
 
-- `scenario_save_draft` compiles each version against the pinned world and saves only what compiles. All three saved with no issues or warnings.
+- `scenario_save_draft` compiles each version against the pinned world and saves only what compiles. All the current versions saved with no issues or warnings.
 - `project_scenario_check` queues the Admission of the newest stored version; `project_scenario_check_status` reports it. This is the check the project page shows. The earlier `scenario_check` preview only answered `admission_busy` or `world_compile` and is not used.

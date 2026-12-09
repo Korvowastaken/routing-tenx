@@ -9,14 +9,16 @@ I wrote these on 8 December 2026, before any SWE-rebench or Harbor run. Before w
 | # | Scenario | Cause | P(happens) |
 |---|---|---|---|
 | S1 | The floor that forgot payments | Plugin | 0.03 |
-| S2 | The cache that stopped matching | Pi (an extension rewriting the prompt head) | 0.04 |
+| S2 | The floor the image moved | Pi (an extension handing the plugin another policy file) | 0.01 |
 | S3 | The cache that vanished from the bill | Provider (usage fields in another shape) | 0.08 |
 
-All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, I checked the code paths that could cause it and found none in my setup. S3 rests on one part of my pool that I have not observed: the cheap tier through OpenRouter.
+All three probabilities are low, for different reasons. S1 needs two rare events at once. For S2, nothing in my setup hands the plugin a policy file other than its own. S3 rests on one part of my pool that I have not observed: the cheap tier through OpenRouter.
 
 ## History
 
 The first version of this file (commit `bdb44fd`) predicted a different set of four scenarios: a $3 cost ceiling, a Codex effort update, price sheets that disagree, and an injected ticket. That set was dropped because Sim Hours can plant only the faults its published components declare, and those four could not be simulated faithfully. This version replaces it. I have kept the reasoning about my plugin where it still applies, notably the use of `request.messages`, the cache probe and Pi's usage normalisation.
+
+On 9 December I replaced S2. The earlier S2, "The cache that stopped matching" (an extension rewriting the prompt head, P = 0.04), could not pass Sim Hours admission: the simulator has no action that brings a lost prompt cache back, so its oracle could never repair it. The new S2 keeps the cause in Pi's extension layer, but its failure can be repaired in the simulator. I wrote it before any task run, like the rest of this file.
 
 ## S1. The floor that forgot payments (0.03)
 
@@ -33,18 +35,20 @@ The first version of this file (commit `bdb44fd`) predicted a different set of f
 - Both of these are rare, and they must happen together.
 - A and B cannot show it, because they have no router.
 
-## S2. The cache that stopped matching (0.04)
+## S2. The floor the image moved (0.01)
 
-**It happened if:** in the Pi session file of any A, B or Best run, the leading system message or the tool declarations differ between two consecutive calls on the same model, and the second call reads less than half of the first call's prompt tokens from cache. The calls must be no more than 30 minutes apart with no compaction between them, and this must happen on at least half of such call pairs in one task. Requiring the prefix to have actually changed keeps ordinary best-effort cache misses from counting.
+**It happened if:** in any Best trace, either the `plugin_loaded` record's `policyPath` is not the `policy.yaml` shipped with the extension, or a `decision` has `floorTier: null` while its `features.pathsTouched` holds a path under `payments/`, `auth/`, `billing/` or `crypto/` and no `compaction` record comes before it in that trace. The compaction condition keeps S1 from counting here.
 
-**Why the mechanism is real:** an extension can rewrite the system prompt, and with it the head of every request. A cache only matches an exact prefix (**Prompt caching prices B**), so a changing head misses on every call.
+**Why the mechanism is real in my plugin:**
+- `src/index.ts` (line 46) loads the policy from `ROUTE_POLICY` when that variable is set, so whatever sets up the environment Pi runs in can swap the policy without touching the plugin.
+- `floorFor()` (`policy.ts` lines 37–44) compares paths as written. A floors list from another tool, with paths in another shape (absolute instead of relative, say), matches nothing, and the floor is null on every call without any error.
+- A floors list that names its tier under another key would not be silent: `validatePolicy()` (`policy.ts` line 25) stops the plugin loading.
 
 **Why it is unlikely in my runs:**
-- My plugin registers no `context`, `context_with_system`, `before_agent_start` or `before_provider_request` handler (`src/index.ts` subscribes only to `session_start`, `message_end`, `session_compact` and `agent_end`). It never touches the system prompt.
-- Pi 1.8.0's own system prompt (`core/system-prompt.js`) carries the preamble, tools, rules, docs paths, project context files, skills and `cwd`. It has no date, time or git status, so nothing in it changes per call.
-- `before_agent_start` runs once per agent run, not per call, and Harbor gives Pi one prompt per task. In Pi 1.8.0, a prompt change made there is also replayed as a mid-conversation patch on models that support it, which keeps the cached prefix. `gpt-6.2-sol` on the Codex login is marked `supportsMidConvoSystemMessages: true`. Only a per-request rewrite of the head (`context_with_system`) would miss every time, and nothing in my setup installs one.
-- Observed: in the cache probe, same-model calls on `gpt-6.2-sol` read 97–99% of the prompt from cache (`research/observed/`). The isolated misses (call 2 in both runs, and call 8 in one) had an unchanged prefix, so the test above would not count them.
-- The remaining 0.04 covers what I have not seen: a built-in Pi extension or the Harbor adapter (for example, if `max_turns` gets set) adding something per call, and the cheap tier, where nothing has been observed yet.
+- Harbor's adapter (`harbor/pi_routed.py`) ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY`, and my run scripts do not set it either.
+- I install no other extension, so nothing else in the container writes a policy file.
+- As with S1, a task must also touch a floored path, and few SWE-rebench repositories have one.
+- The remaining 0.01 covers a mistake of my own between now and the runs, such as a `ROUTE_POLICY` left in a shell, and the test's second branch catching a path-shape miss that I have not foreseen.
 
 ## S3. The cache that vanished from the bill (0.08)
 

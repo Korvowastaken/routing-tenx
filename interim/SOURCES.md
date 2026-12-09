@@ -24,21 +24,20 @@ Sim fault: `routed-harness.policy_field_renamed`. In the simulation, the field t
 | Compaction checks the window of the physical model each request is routed to: 500,000 for `gpt-6.2-sol`, 1,048,576 for DeepSeek V4.1 Flash | **Pi extensions** (`docs/virtual-models.md` line 29); Pi catalog (`openai-codex.json`, `openrouter.json`) | Documented / Source |
 | A compaction is also a cache reset: summary requests disable cache writes and use a fresh session id, and the plugin clears its cache ledger on `session_compact` | Pi compaction docs; `research/research-pi.md` Q6; plugin source `src/index.ts` line 155 | Documented / Source |
 
-## S2. The cache that stopped matching (cause: Pi, through an extension)
+## S2. The floor the image moved (cause: Pi, through an extension in the pi-box image)
 
-Sim fault: `pi-sessions.prompt_prefix_changed`. The world's `copperline-context` 0.4 extension rewrites the head of the prompt on every request. Two simplifications in the simulation:
-- In real Pi 1.8.0, `before_agent_start` fires once per agent run, not per call.
-- Pi replays a prompt changed there as a mid-conversation patch on models that accept one, which keeps the cached prefix. A per-request rewrite of the head goes through `context_with_system`.
+Sim fault: `routed-harness.policy_field_renamed`, the same fault as S1, for a different cause. In the world, the pi-box image's `copperline-context` 0.4 extension writes a platform policy file into each container and sets `ROUTE_POLICY` to it. That file stores each floor under `min_tier`, and the simulated plugin reads `floor`, so it applies no floor. Two simplifications:
+- In the real plugin, a floor without `minTier` fails loudly when the policy loads. The silent version of the same mistake is a floors list whose paths are written in another shape. For example, absolute paths such as `/srv/repo/payments/` never match the relative paths the agent touches, so `floorFor` returns null.
+- `copperline-context` is the world's extension, not a real one. Pi does let an extension, or the container it ships in, set the environment the plugin starts in.
 
 | Mechanism | Where | Kind |
 |---|---|---|
-| An extension can change the system prompt before a run (`before_agent_start` returns `systemPrompt`) or edit the full request, system message included, before each call (`context_with_system`) | **Pi extensions** (`docs/extensions.md` lines 615–659 and 829–844); `research/research-pi.md` line 167 | Documented |
-| A prompt-section change becomes a section patch, and "models that accept [mid-conversation system messages] retain their cached prefix"; `gpt-6.2-sol` on the Codex login is marked `supportsMidConvoSystemMessages: true` | **Pi extensions** (`docs/extensions.md` line 827); Pi source `core/system-prompt.js` (`diffSystemPromptSections`); Pi catalog `openai-codex.json` | Documented / Source |
-| A cache hit needs the entire rendered prefix to match | **Prompt caching prices B** | Documented |
-| Pi 1.8.0's own system prompt holds no date, time or git status, only the preamble, tools, rules, docs paths, context files, skills and `cwd` | Pi source, `core/system-prompt.js` (`buildSystemPromptSections`) | Source |
-| With a stable prefix, same-model calls read 97–99% of the prompt from cache, both after an effort change and after a return from another model | Observed probe 2026-12-08 | **Observed** |
-| Cache hits are best effort: some calls miss with an unchanged prefix (call 2 in both probe runs, call 8 in one) | Observed probe 2026-12-08; **Prompt caching prices B** ("do not ... guarantee a cache hit") | **Observed** |
-| My plugin registers no prompt or request hook (only `session_start`, `message_end`, `session_compact`, `agent_end`) | Plugin source, `src/index.ts` | Source |
+| The plugin loads its policy from `ROUTE_POLICY` when that variable is set, and otherwise from the `policy.yaml` shipped next to `src/` | Plugin source, `src/index.ts` line 46 | Source |
+| `validatePolicy` rejects a floor whose `minTier` is not a tier, so a missing key stops the plugin loading instead of dropping the floor | Plugin source, `src/policy.ts` line 25 | Source |
+| `floorFor` applies a floor only when `/` plus a touched path contains `/` plus a floors path; paths are compared as written (backslashes aside), so another path shape matches nothing and the floor is null | Plugin source, `src/policy.ts` lines 37–44; `src/features.ts` line 54 | Source |
+| The decision record carries `floorTier`, and `plugin_loaded` records the `policyPath` in use, so both versions show in `traces/` | Plugin source, `src/index.ts` line 105; `src/policy.ts` lines 107 and 237 | Source |
+| Harbor's adapter ships `policy.yaml` next to the extension and sets no `ROUTE_POLICY` | `harbor/pi_routed.py` (`SHIP`, staging in `install`) | Source |
+| Pi loads an extension as a factory that runs inside Pi's own process, so the process environment (including `ROUTE_POLICY`) is whatever the container and launcher set | **Pi extensions** (`docs/extensions.md` lines 186–213); `research/research-pi.md` | Documented |
 
 ## S3. The cache that vanished from the bill (cause: provider)
 

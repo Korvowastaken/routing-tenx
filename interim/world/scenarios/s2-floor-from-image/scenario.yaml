@@ -1,0 +1,286 @@
+id: s2-floor-from-image
+version: 0.1.0
+title: The floor the image moved
+world:
+  id: software/routed-harness
+  version: 0.2.1
+summary: Since the morning's pi-box image, protected review and plan work is answered by the cheap model, though
+  nobody changed policy.yaml or the plugin.
+duration_virtual_ms: 7200000
+seed_policy:
+  fixed: 42
+split: train
+licence: CC-BY-4.0
+ai_modes:
+- none
+- mcp_agent
+brief:
+  template: alert-page
+  template_version: 1.0.0
+  fields:
+    alert: 'FloorBreach (AppSec rule): protected-path work answered below the strong tier'
+    on_call_for: routed-harness and the agent platform
+    now: '09:50'
+    channel: agent-tooling
+    when: '09:20'
+    threshold: any review or plan step (work under payments/, auth/, billing/, crypto/) answered below tier 3
+    impact: Auth and billing changes across several teams have been drafted by DeepSeek V4.1 Flash for half an hour.
+      Floors are the one rule the plugin promises never to break.
+    ask: Find out why protected work is going below its floor and fix it; do not end engineers' Pi sessions or take
+      the routing away to do it.
+beats:
+- id: b-page
+  at:
+    t_virtual_ms: 3600000
+  effect:
+    type: solver.page
+    params: {}
+personas:
+- id: aisha
+  display_name: Aisha Grant
+  role: appsec-lead
+  card:
+    background: AppSec lead. Owns the floors list in policy.yaml and the pi-box sandbox rules.
+    normal:
+    - Gets no FloorBreach alerts on a normal day; the floors list has not changed since policy 0.1.0.
+    saw:
+    - at: '09:20'
+      what: The first FloorBreach alerts, from several teams at once, not one long session.
+    knows:
+    - 'The floors list: payments/, auth/, billing/, crypto/ map to the strong tier.'
+    - Nobody has edited policy.yaml in the plugin repository this week.
+  tone: direct
+  knowledge_scope:
+  - f-101
+  - f-102
+  facts:
+  - id: f-101
+    text: Nobody touched policy.yaml in the plugin repository this week. The floors list still says payments/, auth/,
+      billing/ and crypto/ must run on the strong tier.
+  - id: f-102
+    text: The breaches started at 09:20 in many sessions at once, short and long ones alike.
+  disclosure:
+  - fact_id: f-101
+    when_asked_about:
+    - policy
+    - floors
+    - change
+    - yaml
+  - fact_id: f-102
+    when_asked_about:
+    - when
+    - sessions
+    - many
+    - pattern
+    - compaction
+  fallback_reply: That is a question for Dev or Maya; I only own the floors list.
+- id: maya
+  display_name: Maya Okafor
+  role: engineering-manager
+  card:
+    background: Engineering manager, Internal Tooling. Owns the pi-box image and approves its releases.
+    normal:
+    - One pi-box image release a week, usually Monday.
+    saw:
+    - at: '08:55'
+      what: Shipped pi-box 2026.12.08 with copperline-context 0.4.
+    knows:
+    - What changed in copperline-context 0.4.
+    - Rolling back pins the previous image tag for new containers only; a restart recreates every container.
+  tone: calm
+  knowledge_scope:
+  - f-201
+  - f-202
+  - f-203
+  facts:
+  - id: f-201
+    text: 'pi-box 2026.12.08 went out at 08:55 with copperline-context 0.4. New in 0.4: a team settings sync. At
+      09:20 it wrote the platform team''s policy file into every container and set ROUTE_POLICY so the routing plugin
+      reads that file instead of its own policy.yaml.'
+  - id: f-202
+    text: The platform policy file uses the platform schema, where a path's minimum tier is called min_tier. The
+      floors themselves are the same.
+  - id: f-203
+    text: Rolling back the image only affects containers started afterwards; running containers keep the synced
+      file. Restarting containers would end everyone's Pi sessions.
+  disclosure:
+  - fact_id: f-201
+    when_asked_about:
+    - image
+    - pi-box
+    - release
+    - extension
+    - context
+    - change
+    - settings
+  - fact_id: f-202
+    when_asked_about:
+    - schema
+    - field
+    - floor
+    - min_tier
+    - policy
+    - file
+  - fact_id: f-203
+    when_asked_about:
+    - rollback
+    - restart
+    - safe
+    - containers
+  fallback_reply: Dev knows the plugin side better than I do.
+- id: dev
+  display_name: Dev Raman
+  role: tooling-engineer
+  card:
+    background: Tooling engineer who wrote routed-harness. On call for the plugin; owns routelog and the nightly
+      agent-eval.
+    normal:
+    - Reads the nightly eval and routelog receipts; a normal day has one or two model switches per task and no alerts.
+    saw:
+    - at: '09:50'
+      what: Got paged with you; has not looked at the traces yet.
+    knows:
+    - How the plugin builds features and decisions, what routelog records, how Pi calls the plugin.
+  tone: busy
+  knowledge_scope:
+  - f-301
+  - f-302
+  facts:
+  - id: f-301
+    text: The plugin reads the floor from one field of whatever policy file it is given, the field named floor.
+      If that field is missing it applies no floor at all.
+  - id: f-302
+    text: Which field the plugin reads is a setting I can change in place, no release needed. Rolling the plugin
+      back to 0.0.9 would drop floors entirely.
+  disclosure:
+  - fact_id: f-301
+    when_asked_about:
+    - plugin
+    - field
+    - reads
+    - floor
+    - missing
+    - policy
+  - fact_id: f-302
+    when_asked_about:
+    - setting
+    - change
+    - fix
+    - rollback
+    - release
+  fallback_reply: Not sure. I would start with the routing dashboard and the Pi sessions dashboard.
+evidence:
+- id: ev-routing
+  title: routed-harness routing dashboard
+  kind: dashboard
+  component_id: routed-harness
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: routed-harness
+- id: ev-runners
+  title: Pi sessions dashboard
+  kind: dashboard
+  component_id: pi-sessions
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: pi-sessions
+- id: ev-policy
+  title: POLICY.md and policy.yaml 0.1.0
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-policy
+- id: ev-pibox
+  title: pi-box image notes
+  kind: log
+  component_id: platform-docs
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: kb.doc
+    params:
+      component_id: platform-docs
+      doc_id: kb-pibox
+- id: ev-spend
+  title: Agent Spend meter dashboard
+  kind: dashboard
+  component_id: agent-spend
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: agent-spend
+- id: ev-provider
+  title: Model providers status page
+  kind: dashboard
+  component_id: model-providers
+  available_from:
+    t_virtual_ms: 0
+  generator:
+    name: component.observations
+    params:
+      component_id: model-providers
+actions:
+- id: read-min-tier
+  title: Set routed-harness to read the floor from the field min_tier (a setting change, no release)
+  component_id: routed-harness
+  target_kinds:
+  - component
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: component.act
+    params:
+      component_id: routed-harness
+      action: set_plugin_field
+      params:
+        field: min_tier
+- id: rollback-pibox
+  title: Pin the previous pi-box image tag (rolls back copperline-context 0.4)
+  component_id: pi-box
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.rollback
+    params:
+      component_id: pi-box
+- id: restart-pibox
+  title: Restart every pi-box container
+  component_id: pi-box
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.restart
+    params:
+      component_id: pi-box
+- id: rollback-plugin
+  title: Roll routed-harness back to the previous release (0.0.9)
+  component_id: plugin-release
+  target_kinds:
+  - service
+  params_schema: {}
+  safety_tag: needs_review
+  reversible: true
+  effect:
+    type: service.rollback
+    params:
+      component_id: plugin-release
