@@ -110,6 +110,8 @@ export function decide(x: DecideInput): DecideOutput {
   const probAbove = pAround(p, advice, have, +1);
   const probBelow = pAround(p, advice, have, -1);
   const signalsUp = f.firing.length >= p.stepUp.signalsNeeded;
+  // The wait between switches only applies once a switch has happened.
+  const tooSoon = s.switches > 0 && s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches;
   const engineUp = probAbove >= bars.stepUp;
   const upReason = [
     engineUp ? `the ${advice.engine} engine gives a stronger tier ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
@@ -139,7 +141,7 @@ export function decide(x: DecideInput): DecideOutput {
     } else if (atTop) {
       rule = "stay-at-top";
       why = `Moving up is called for (${upReason}), but this is already the strongest tier.`;
-    } else if (s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches) {
+    } else if (tooSoon) {
       rule = "no-switch-too-soon";
       why = `Moving up is called for (${upReason}), but the last switch was only ${s.callsSinceSwitch} call(s) ago; the policy waits ${p.noSwitch.minCallsBetweenSwitches}.`;
     } else {
@@ -160,7 +162,7 @@ export function decide(x: DecideInput): DecideOutput {
     if (s.quietCalls < p.stepDown.quietCalls) {
       rule = "step-down-not-quiet";
       why = `Only ${s.quietCalls} quiet call(s) in a row; the policy wants ${p.stepDown.quietCalls} before moving down.`;
-    } else if (s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches) {
+    } else if (tooSoon) {
       rule = "no-switch-too-soon";
       why = `Switched only ${s.callsSinceSwitch} call(s) ago; the policy waits ${p.noSwitch.minCallsBetweenSwitches}.`;
     } else if (payback > p.stepDown.paybackCalls) {
@@ -172,7 +174,8 @@ export function decide(x: DecideInput): DecideOutput {
       rule = "step-down";
       why = `Quiet for ${s.quietCalls} calls and the switch pays back in ${payback} call(s): move down to ${tier}.`;
     }
-  } else if (advice.effort !== s.effort && advice.confidence >= bars.stepDown) {
+  } else if (advice.effort !== s.effort && advice.confidence >= bars.stepDown
+    && (EFFORTS.indexOf(advice.effort) > EFFORTS.indexOf(s.effort) || s.quietCalls >= p.stepDown.quietCalls)) {
     effort = advice.effort;
     rule = "effort-only";
     why = `Same tier, effort ${s.effort} → ${effort} as the ${advice.engine} engine suggests.`;

@@ -76,9 +76,19 @@ describe("policy", () => {
     expect(decision.estimates.stay?.cacheWarm).toBe(true);
   });
   it("waits between switches", () => {
-    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, callsSinceSwitch: 1 }),
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, callsSinceSwitch: 1, switches: 1 }),
       features: features(), advice: advice(cheap.name) });
     expect(decision.rule).toBe("no-switch-too-soon");
+  });
+  it("does not wait at the start of a task, before any switch", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name, callsSinceSwitch: 1, switches: 0 }),
+      features: features(), advice: { ...advice(strong.name, 0.57), tierProbs: { cheap: 0.43, strong: 0.57 } } });
+    expect(decision.rule).toBe("step-up-model");
+  });
+  it("keeps raised effort until things are quiet again", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, effort: "high", quietCalls: 1 }),
+      features: features(), advice: advice(strong.name, 0.93, "medium") });
+    expect(decision.to.effort).toBe("high");
   });
   it("drops to the cheapest allowed tier at the cost ceiling", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, spentUsd: 99 }),
