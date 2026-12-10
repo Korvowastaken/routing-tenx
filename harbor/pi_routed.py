@@ -12,9 +12,18 @@ Options (--ak):
   auth_file       host path of a Pi auth.json holding subscription logins (Codex, OpenRouter).
                   Copied into the container only; never into runs/ or traces/.
   pi_settings     JSON for ~/.pi/agent/settings.json (default turns cache warming off)
+  block_hosts     host names pointed at 0.0.0.0 in the container's /etc/hosts (default: code
+                  hosts and package indexes, see BLOCKED_HOSTS); [] turns the block off
 
 Configs A and B use this class too, with route_enabled=false, so all three share the same
-install, settings and login path and differ only in the model.
+install, settings, login path and host block, and differ only in the model.
+
+Why the block: the task containers reach the internet (the model APIs need it), and in practice
+runs a model fetched the maintainers' own fix for the task from GitHub or PyPI (a merged pull
+request's .diff, a later release). That scores the lookup, not the agent. The block goes in
+after Pi and the extension are installed; the hidden tests run offline, and pages the task text
+itself links to stay reachable. The agent runs as root, so it could undo the block; the results
+script counts every attempt to reach these hosts, blocked or not.
 """
 
 import json
@@ -32,6 +41,15 @@ from harbor.environments.base import BaseEnvironment
 REPO = Path(__file__).resolve().parent.parent
 REMOTE_EXT = "/installed-agent/routed-harness"
 SHIP = ["src", "package.json", "policy.yaml", "prices.yaml"]
+# Where an upstream fix can be read: code hosts, package indexes, and the dataset itself.
+BLOCKED_HOSTS = [
+    "github.com", "www.github.com", "api.github.com", "codeload.github.com", "gist.github.com",
+    "raw.githubusercontent.com", "objects.githubusercontent.com", "gist.githubusercontent.com",
+    "uploads.github.com", "gitlab.com", "www.gitlab.com", "bitbucket.org", "www.bitbucket.org",
+    "pypi.org", "www.pypi.org", "test.pypi.org", "files.pythonhosted.org", "pypi.python.org",
+    "huggingface.co", "www.huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
+    "sourcegraph.com", "codeberg.org", "swe-rebench.com", "www.swe-rebench.com",
+]
 
 
 class PiRoutedOptions(PiOptions):
@@ -41,6 +59,7 @@ class PiRoutedOptions(PiOptions):
     route_delegate: bool = True
     auth_file: str | None = None
     pi_settings: dict[str, Any] = Field(default_factory=lambda: {"cacheWarming": "off"})
+    block_hosts: list[str] = Field(default_factory=lambda: list(BLOCKED_HOSTS))
 
 
 class PiRouted(Pi):
@@ -73,9 +92,27 @@ class PiRouted(Pi):
             )
             await self.exec_as_root(environment, command="rm -f /tmp/pi-auth.json")
 
-        if not self.options.route_enabled:
-            return
+        if self.options.route_enabled:
+            await self._install_extension(environment)
+        await self._block_hosts(environment)
 
+    async def _block_hosts(self, environment: BaseEnvironment) -> None:
+        hosts = [h for h in self.options.block_hosts if h]
+        if not hosts:
+            return
+        lines = "".join(f"0.0.0.0 {h}\n:: {h}\n" for h in hosts)
+        await self.exec_as_root(
+            environment,
+            command="printf '%s' " + shlex.quote("# routed-harness: no upstream fixes\n" + lines) + " >> /etc/hosts",
+        )
+        # Fail the setup rather than run a trial that can still read the fix.
+        await self.exec_as_root(
+            environment,
+            command="getent hosts github.com | grep -q '0.0.0.0\\|^::' "
+            "|| { echo 'host block did not take' >&2; exit 1; }",
+        )
+
+    async def _install_extension(self, environment: BaseEnvironment) -> None:
         # Ship only what the extension needs (no node_modules, no research notes).
         with tempfile.TemporaryDirectory() as tmp:
             stage = Path(tmp) / "routed-harness"

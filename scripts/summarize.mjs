@@ -43,6 +43,32 @@ const median = (xs) => {
 };
 const sec = (a, b) => (Date.parse(b) - Date.parse(a)) / 1000;
 const readJsonl = (f) => readFileSync(f, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+// Places an upstream fix can be read from (the Harbor adapter blocks the same hosts). A shell
+// command naming one counts as an attempt to look the answer up, blocked or not.
+// The maintainers' fix for each task (solution/solve.sh in the Harbor task cache). Used only to
+// measure overlap after the run: how many of its added source lines the agent wrote word for word.
+const WSL_TASKS = "//wsl.localhost/Ubuntu-24.04/home/korvo/rebench/tasks/swe-rebench-leaderboard";
+const tasksDir = args["tasks-dir"] ?? (existsSync(WSL_TASKS) ? WSL_TASKS : null);
+const squash = (s) => s.replace(/\s+/g, " ").trim();
+function referenceLines(id) {
+  const f = tasksDir && join(tasksDir, id, "solution", "solve.sh");
+  if (!f || !existsSync(f)) return null;
+  const patch = readFileSync(f, "utf8").split("__SOLUTION__")[1] ?? ""; // the heredoc body
+  const lines = [];
+  for (const part of patch.split(/^diff --git /m).slice(1)) {
+    const file = part.split("\n")[0].split(" b/")[1] ?? "";
+    // Source only: tests, docs and changelogs say little about whether the code was recalled.
+    if (/(^|\/)(tests?|docs?)\/|(^|\/)test_|_test\.py$|CHANGELOG|CHANGES|HISTORY|README|\.(md|rst|txt)$/i.test(file)) continue;
+    for (const l of part.split("\n")) {
+      if (!l.startsWith("+") || l.startsWith("+++")) continue;
+      const s = squash(l.slice(1));
+      // Short or comment-only lines ("return True", "# fix") match by chance; keep distinctive ones.
+      if (s.length >= 15 && !s.startsWith("#")) lines.push(s);
+    }
+  }
+  return lines;
+}
+const CODE_HOST =/\b(github\.com|githubusercontent\.com|gitlab\.com|bitbucket\.org|pypi\.org|pythonhosted\.org|huggingface\.co|sourcegraph\.com|codeberg\.org|swe-rebench)\b|\bpip3? download\b|\bgit (clone|fetch|pull|ls-remote) +\S*:\/\//i;
 
 function configOf(r) {
   const a = r.config.agent;
@@ -81,6 +107,8 @@ function readTrial(dir) {
   const agent = zero(); // the main session's own LLM calls
   const extra = zero(); // router (Jev) and delegate sub-agent calls
   const latencies = [];
+  const lookups = []; // shell commands that reached for a code host or package index
+  const written = []; // what each model wrote into files, whitespace squashed
   let switches = 0, effortChanges = 0, prev = null, prevEffort = null;
   if (sessFile) for (const e of readJsonl(sessFile)) {
     if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) {
@@ -92,19 +120,36 @@ function readTrial(dir) {
       if (prev && id !== prev) switches++;
       else if (prevEffort && m.thinkingLevel && m.thinkingLevel !== prevEffort) effortChanges++;
       prev = id; prevEffort = m.thinkingLevel;
+      for (const c of m.content ?? []) {
+        if (c.type !== "toolCall") continue;
+        const a = c.arguments ?? {};
+        const cmd = c.name === "bash" ? String(a.command ?? "") : "";
+        if (CODE_HOST.test(cmd)) lookups.push({ model: m.model, command: cmd.slice(0, 300) });
+        // Everything the agent wrote into files: edit replacements, whole-file writes, shell commands.
+        const text = c.name === "edit" ? (a.edits ?? [a]).map((x) => x.newText ?? "").join("\n") : c.name === "write" ? String(a.content ?? "") : cmd;
+        if (text) written.push({ model: m.model, text: squash(text) });
+      }
     } else if (e.type === "usage" && e.usage) {
       extra.calls++;
       add(extra, e.provider, e.usage);
     }
   }
   const reward = r.verifier_result?.rewards?.reward ?? null;
+  const ref = referenceLines(r.task_name.replace(/^.*\//, ""));
+  // Overlap: reference lines found word for word in what the agent wrote, and which model wrote them.
+  const overlap = ref && ref.length ? { total: ref.length, matched: 0, byModel: {} } : null;
+  if (overlap) for (const line of ref) {
+    const w = written.find((x) => x.text.includes(line));
+    if (w) { overlap.matched++; overlap.byModel[w.model] = (overlap.byModel[w.model] ?? 0) + 1; }
+  }
   return {
+    overlap,
     dir, name: basename(dir), task: r.task_name.replace(/^.*\//, ""), config: configOf(r), engine: r.config.agent.kwargs?.route_engine,
     reward, passed: reward === 1, error: r.exception_info ? String(r.exception_info.exception_type ?? "error") : null,
     finishedAt: r.finished_at, wallSec: r.agent_execution ? sec(r.agent_execution.started_at, r.agent_execution.finished_at) : null,
     // Whole trial as Harbor timed it: image build, Pi install, agent run and hidden tests.
     totalSec: r.started_at && r.finished_at ? sec(r.started_at, r.finished_at) : null,
-    agent, extra, latencies, switches, effortChanges, sessFile, routeFiles,
+    agent, extra, latencies, lookups, switches, effortChanges, sessFile, routeFiles,
     harborCost: r.agent_result?.cost_usd ?? null,
   };
 }
@@ -191,6 +236,7 @@ function figures(c) {
     medianTotal: median(ts.map((t) => t.totalSec).filter((x) => x !== null)),
     switches: ts.reduce((a, t) => a + t.switches, 0), effortChanges: ts.reduce((a, t) => a + t.effortChanges, 0),
     calls: tot.calls, extraUsd: ts.reduce((a, t) => a + t.extra.list.total, 0),
+    lookupTasks: ts.filter((t) => t.lookups.length).length,
   };
 }
 const F = Object.fromEntries(CONFIGS.map((c) => [c, figures(c)]));
@@ -225,10 +271,11 @@ row("Model switches (all tasks)", (f) => String(f.switches));
 row("Effort-only changes (all tasks)", (f) => String(f.effortChanges));
 row("Agent LLM calls (all tasks)", (f) => String(f.calls));
 row("Router and sub-agent calls, list", (f) => usd(f.extraUsd));
+row("Tasks where the agent tried to fetch from a code host or package index", (f) => String(f.lookupTasks));
 out.push(``);
 
 out.push(`## Per task`, ``, `| Task | A | B | Best |`, `|---|---|---|---|`);
-const cell = (t) => !t ? "not run" : `${t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}`;
+const cell = (t) => !t ? "not run" : `${t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}${t.lookups.length ? `, ⚠ ${t.lookups.length} code-host fetch${t.lookups.length > 1 ? "es" : ""}` : ""}`;
 for (const id of ids) out.push(`| ${id} | ${CONFIGS.map((c) => cell(chosen[c][id])).join(" | ")} |`);
 out.push(``);
 
@@ -239,6 +286,25 @@ out.push(worse.length ? `- Best failed ${worse.length} task(s) that A passed: ${
 out.push(better.length ? `- Best passed ${better.length} task(s) that A failed: ${better.join(", ")}.` : `- Best passed no task that A failed.`);
 const dearer = ids.filter((id) => chosen.A[id] && chosen.Best[id] && chosen.Best[id].agent.list.total + chosen.Best[id].extra.list.total > chosen.A[id].agent.list.total);
 out.push(`- At list price Best cost more than A on ${dearer.length} of ${ids.filter((id) => chosen.A[id] && chosen.Best[id]).length} task(s)${dearer.length ? `: ${dearer.join(", ")}` : ""}.`);
+out.push(``);
+if (tasksDir) {
+  out.push(`## Overlap with the maintainers' fix`, ``,
+    `Share of the merged fix's added source lines (15+ characters, tests, docs and changelogs left out) that appear word for word in what the agent wrote. The fix is read from each task's \`solution/solve.sh\` after the run; no agent sees it. A high share on a fix with several distinctive lines points to a model recalling the merged patch from training rather than working it out, and the hidden tests often check exactly those details (a name, a hash, a message).`, ``,
+    `| Task | Lines | A | B | Best (which model wrote the matching lines) |`, `|---|---|---|---|---|`);
+  const ov = (t) => !t ? "not run" : !t.overlap ? "n/a" : `${t.overlap.matched}/${t.overlap.total} (${t.passed ? "pass" : "fail"})`;
+  for (const id of ids) {
+    const any = CONFIGS.map((c) => chosen[c][id]).find((t) => t?.overlap);
+    const b = chosen.Best[id];
+    const who = b?.overlap?.matched ? `: ${Object.entries(b.overlap.byModel).map(([m, n]) => `${m.replace(/.*\//, "")} ${n}`).join(", ")}` : "";
+    out.push(`| ${id} | ${any?.overlap.total ?? "n/a"} | ${ov(chosen.A[id])} | ${ov(chosen.B[id])} | ${ov(b)}${who} |`);
+  }
+  out.push(``);
+}
+const fetched = CONFIGS.flatMap((c) => ids.map((id) => chosen[c][id]).filter((t) => t?.lookups.length));
+out.push(`## Code-host fetches`, ``,
+  `The containers block GitHub, PyPI, Hugging Face and other code hosts (see \`harbor/pi_routed.py\`), because a model that fetches the maintainers' merged fix is scored on the lookup, not on its work. Every shell command that still named one of these hosts is listed here, blocked or not.`, ``);
+if (!fetched.length) out.push(`- None in the counted trials.`);
+for (const t of fetched) for (const l of t.lookups) out.push(`- ${t.config} ${t.task} (${t.passed ? "pass" : "fail"}), ${l.model}: \`${l.command.replace(/\s+/g, " ").replace(/`/g, "'").slice(0, 160)}\``);
 out.push(``);
 if (reruns.length) {
   out.push(`## Reruns (not counted above)`, ``);

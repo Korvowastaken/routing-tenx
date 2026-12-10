@@ -44,6 +44,7 @@ scripts/run.sh A HELDOUT.md
 - **Task ids:** the ids, or a file that contains them.
 - **Resuming:** a trial that already finished is skipped, so after a subscription limit the same command picks up where it stopped.
 - **Disk:** `PRUNE=1` removes each task's Docker image after its runs (about 5 GB each).
+- **No looking up the answer:** in every configuration, the adapter points GitHub, PyPI, Hugging Face and other code hosts at 0.0.0.0 inside the container. In practice runs, a model fetched the merged fix for its task (KNOWN_GAPS.md, "Lookups and recall"). `--ak 'block_hosts=[]'` turns the block off.
 
 Under the hood each trial is one `harbor run`:
 
@@ -60,6 +61,8 @@ Then build the results, the copied run files and the traces:
 ```bash
 node scripts/summarize.mjs --heldout HELDOUT.md --prefix held- --out RESULTS.md --copy
 ```
+
+RESULTS.md also lists any command that tried to reach a code host. When the Harbor task cache is readable (`--tasks-dir`, or by default `~/rebench/tasks/swe-rebench-leaderboard` in the WSL distribution), it also shows how much of each run's fix matches the maintainers' fix word for word.
 
 ## Using it
 
