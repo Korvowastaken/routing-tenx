@@ -1,4 +1,4 @@
-# Copperline routing policy, version 0.4.0
+# Copperline routing policy, version 0.5.0
 
 This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). The router follows that file and nothing else. Changing a number there changes the router's behaviour. Changing this page doesn't, so the two are kept in step and share one version number.
 
@@ -51,7 +51,14 @@ Each rule's name in brackets is the `rule` field in the trace.
    - the engine gives the strong tier (a *hard* step) a probability of at least **0.3**, or
    - at least **2** warning signals are firing at once, whatever the engine says.
 
-   A hard step goes straight to strong. Warning signals alone move one tier up. Routine weight never moves the router up: Jev gives routine steps some weight even when the agent is only reading code, and counting it would move up from cheap about three times as often (13 of 54 replayed steps instead of 5).
+   How far it moves depends on how sure the engine is:
+   - A hard share from 0.3 to under **0.6** means "likely hard". The router moves one tier up, so from cheap it goes to middle.
+   - A share of 0.6 or more means "sure it's hard". It goes straight to strong.
+   - Warning signals alone move one tier up.
+
+   We added this in 0.5.0. In the three practice runs of 0.4.0, every move up came at a hard share of 0.34 to 0.47. With a single bar, each one went straight to strong, and the middle tier was never used.
+
+   Moving down to middle didn't happen either. Jev splits its weight between mechanical and routine mostly right after an edit, and that's exactly when "don't switch mid-fix" (rule 4) holds the model in place: 5 of the 9 times the middle tier was the step-down target. The other 4 came right after failing tests, inside the 3-call quiet period. Routine weight never moves the router up: Jev gives routine steps some weight even when the agent is only reading code, and counting it would move up from cheap about three times as often (13 of 54 replayed steps instead of 5).
 
    It first tries the cheaper fix: *think harder on the same model* (raise effort one step, up to high). It only does this when the provider keeps its cache across an effort change; Sol and Terra do, DeepSeek doesn't. Once effort is at high, or effort can't be changed cheaply, it moves to the stronger model. At the top tier there is nowhere to go, and the rule says so.
 

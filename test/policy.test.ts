@@ -32,11 +32,12 @@ describe("policy", () => {
     expect(decision.switched).toBe(false);
   });
   it("steps up when the engine gives the stronger tier at least the step-up bar", () => {
+    // At the bar itself a hard step is likely, not sure: one tier up (graded step-up).
     const bar = policy.engineConfidence.stepUp;
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
       features: features(), advice: { ...advice(cheap.name, 1 - bar), tierProbs: { cheap: 1 - bar, strong: bar } } });
     expect(decision.rule).toBe("step-up-model");
-    expect(decision.to.tier).toBe(strong.name);
+    expect(decision.to.tier).toBe(policy.tiers[1].name);
   });
   it("steps up on run signals even when the engine says cheap", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
@@ -149,10 +150,22 @@ describe("three tiers", () => {
       features: features(), advice: probs(0.6, 0.35, 0.05) });
     expect(decision.switched).toBe(false);
   });
-  it("goes straight to strong when the engine expects a hard step", () => {
+  it("moves up one tier, to the middle, when a hard step is likely but not sure", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
       features: features(), advice: probs(0.5, 0.1, 0.4) });
     expect(decision.rule).toBe("step-up-model");
+    expect(decision.to.tier).toBe("middle");
+  });
+  it("goes straight to strong when the engine is sure of a hard step", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features(), advice: probs(0.25, 0.05, 0.7) });
+    expect(decision.rule).toBe("step-up-model");
+    expect(decision.to.tier).toBe(strong.name);
+  });
+  it("without stepUpStrong, any hard step goes straight to strong", () => {
+    const bars = { ...policy.engineConfidence, stepUpStrong: undefined };
+    const { decision } = decide({ ...base, policy: { ...policy, engineConfidence: bars }, ledger: new CacheLedger(),
+      state: state({ tier: cheap.name }), features: features(), advice: probs(0.5, 0.1, 0.4) });
     expect(decision.to.tier).toBe(strong.name);
   });
   it("from the middle tier, a hard step moves up and a mechanical one needs the full bar to move down", () => {

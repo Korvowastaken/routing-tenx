@@ -26,6 +26,8 @@ export function validatePolicy(p: Policy): void {
   const c = p.engineConfidence;
   if (!c || !(c.stepDown >= 0 && c.stepDown <= 1) || !(c.stepUp >= 0 && c.stepUp <= 1))
     throw new Error("policy: engineConfidence needs stepDown and stepUp between 0 and 1");
+  if (c.stepUpStrong !== undefined && !(c.stepUpStrong >= c.stepUp && c.stepUpStrong <= 1))
+    throw new Error("policy: engineConfidence.stepUpStrong must be between stepUp and 1");
   if (p.delegate) for (const [k, v] of Object.entries(p.delegate.byKind))
     if (!names.has(v.tier)) throw new Error(`policy: delegate.byKind.${k} tier "${v.tier}" is not a tier`);
 }
@@ -134,9 +136,14 @@ export function decide(x: DecideInput): DecideOutput {
   // The wait between switches only applies once a switch has happened.
   const tooSoon = s.switches > 0 && s.callsSinceSwitch < p.noSwitch.minCallsBetweenSwitches;
   const engineUp = probAbove >= bars.stepUp;
+  // Graded step-up: a hard share between stepUp and stepUpStrong moves one tier up (cheap to the
+  // middle tier); at stepUpStrong or above it goes to the strongest tier. Without stepUpStrong, or
+  // for engines without tier probabilities, the engine's word goes to the tier it named.
+  const sureHard = bars.stepUpStrong === undefined || probAbove >= bars.stepUpStrong;
+  const engineTarget = advice.tierProbs ? p.tiers[sureHard ? top : Math.min(have + 1, top)].name : advice.tier;
   const slow = f.medianLatencySec !== null && f.medianLatencySec > p.latencyTargetSeconds;
   const upReason = [
-    engineUp ? `the ${advice.engine} engine gives ${advice.tierProbs ? p.tiers[top].name : "a stronger tier"} ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
+    engineUp ? `the ${advice.engine} engine gives ${advice.tierProbs ? p.tiers[top].name : "a stronger tier"} ${probAbove.toFixed(2)} (bar ${bars.stepUp}${advice.tierProbs && bars.stepUpStrong !== undefined ? `; ${bars.stepUpStrong} to go straight to ${p.tiers[top].name}` : ""})` : "",
     signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
   ].filter(Boolean).join(" and ");
 
@@ -155,8 +162,8 @@ export function decide(x: DecideInput): DecideOutput {
   } else if ((engineUp && have < p.tiers.length - 1) || signalsUp) {
     const pr = prices.models[cur.prices];
     const atTop = have === p.tiers.length - 1;
-    // The engine asking for a hard step goes to the top; run signals alone go one tier up.
-    const target = engineUp ? (advice.tierProbs ? p.tiers[top].name : advice.tier) : p.tiers[Math.min(have + 1, top)].name;
+    // A sure hard step goes to the top; a likely one, or run signals alone, go one tier up.
+    const target = engineUp ? engineTarget : p.tiers[Math.min(have + 1, top)].name;
     if (p.stepUp.effortFirst && pr.effortChangeKeepsCache && EFFORTS.indexOf(s.effort) < EFFORTS.indexOf("high")) {
       effort = raiseEffort(s.effort);
       rule = "step-up-effort";

@@ -40,7 +40,7 @@ export interface Policy {
   latencyTargetSeconds: number;
   floors: { paths: string[]; minTier: string }[];
   // Engine advice counts only above these bars: moving down risks the task, moving up only costs money.
-  engineConfidence: { stepDown: number; stepUp: number };
+  engineConfidence: { stepDown: number; stepUp: number; stepUpStrong?: number };
   stepUp: { signalsNeeded: number; effortFirst: boolean };
   stepDown: { quietCalls: number; paybackCalls: number; notMidFix: boolean };
   noSwitch: { minCallsBetweenSwitches: number; maxSwitchesPerTask: number };

@@ -1,6 +1,6 @@
 # Copperline routing policy. POLICY.md explains every rule in plain words.
 # The engine only gives advice. This file decides.
-version: 0.4.0
+version: 0.5.0
 
 # Tiers, cheapest first. Each tier names one model as provider/model-id, as Pi knows it,
 # and the price-sheet entry (prices.yaml) used to estimate its cost.
@@ -41,6 +41,9 @@ floors:
 engineConfidence:
   stepDown: 0.85   # probability of the cheaper tier needed to move down
   stepUp: 0.3      # probability of a stronger tier that is enough to move up
+  stepUpStrong: 0.6 # hard share needed to go straight to the strongest tier; between stepUp and
+                    # this, move one tier up (cheap to middle). In practice runs every move up
+                    # came at 0.34-0.47, so with one bar the middle tier was never used.
 
 stepUp:
   # Move up one tier when the engine asks for it (engineConfidence.stepUp), or when at

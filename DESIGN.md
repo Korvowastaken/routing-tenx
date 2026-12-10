@@ -14,6 +14,12 @@ interface Advice { tier; effort; confidence /* 0..1 */; tierProbs?; rationale }
 
 **Three tiers from three step types.** Jev's answer is folded into tier probabilities: mechanical → cheap, routine → middle, hard → strong (with two tiers, routine folds into cheap). The policy then reads it asymmetrically. Going down, it takes the cheapest tier whose share, counted with every tier below it, clears 0.85. Going up, only the strong share counts. We checked this on the 54 saved Jev answers before writing it. Jev never ranks routine first, so mapping each answer to its top step would never pick the middle tier. Counting routine as a reason to go up would have moved up from cheap on 13 steps instead of 5, mostly reading steps. With the asymmetric reading, a step-down from strong lands on cheap for 29 steps and on middle for 10, and step-ups stay at 5.
 
+That replay overstated the middle tier. It checked Jev's answers one at a time, without the rules that carry state between calls. In the three practice runs of 0.4.0, the middle tier was never used:
+- every step-up came at a hard share of 0.34 to 0.47, and each went straight to strong;
+- all 9 step-downs that would have landed on middle were held back, 5 by the mid-fix rule and 4 by the quiet period after failing tests.
+
+Jev's routine weight shows up mostly right after an edit, which is exactly when the mid-fix rule holds the model. So in 0.5.0 the middle tier comes in on the way up instead. A hard share from 0.3 to under 0.6 moves one tier up; 0.6 or more goes straight to strong. Replayed on those 0.4.0 traces, all three step-ups would have gone to middle. On two of the tasks the hard share later rose to 0.70–0.95, which would have taken the run on to strong, after one effort raise on Terra (which keeps its cache across an effort change).
+
 Engines return advice only. `decide()` in `src/policy.ts` is a pure function of features, advice, router state, prices and the cache ledger. Floors and the cost ceiling are applied after every other rule, so no engine answer can go below a floor. Switching engines (`/route engine jev|rules`, `ROUTE_ENGINE`, or `route_engine` in Harbor) changes nothing in the policy. If the engine throws, the rules engine advises instead, and the trace records it.
 
 ## Two levels of routing
