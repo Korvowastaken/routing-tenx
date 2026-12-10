@@ -44,4 +44,4 @@ Every gap we know of, in the work and in the evidence. Draft of 9 December, writ
 ## Platform
 
 - **Effort changes on DeepSeek are assumed to lose the cache.** `effortChangeKeepsCache: false` comes from documents, not from a probe. The Codex result (the cache was kept) was observed.
-- **The interim world says something the router no longer does.** `interim/world/world.yaml` describes policy 0.1.0, including "advice under 0.8 confidence is ignored". It was submitted at the interim deadline and is left unchanged. Policy 0.3.0 uses separate bars for moving down (0.85) and up (0.3).
+- **The interim world says something the router no longer does.** `interim/world/world.yaml` describes policy 0.1.0, including "advice under 0.8 confidence is ignored". It was submitted at the interim deadline and is left unchanged. Policy 0.4.0 uses separate bars for moving down (0.85) and up (0.3) and has three tiers.

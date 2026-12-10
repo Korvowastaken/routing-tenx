@@ -9,7 +9,8 @@
 // takes next (mechanical, routine or hard) from the agent's last action and its result. Asking
 // "cheap or strong?" directly left Jev at about 0.6 confidence on every call; this wording
 // averaged 0.89 on 54 replayed steps, including a run it was not tuned on.
-// Mechanical and routine steps go to the cheapest tier, hard steps to the strongest.
+// With two tiers, mechanical and routine steps go to the cheapest tier and hard steps to the strongest.
+// With three or more, routine steps go to the tier just below the strongest.
 //
 // The issue text is left out on purpose: with it, Jev leaned on the issue and confidence dropped.
 // (The instructions still mention "the task"; they are kept word for word as tested.)
@@ -52,13 +53,18 @@ export function jevState(f: Features) {
   };
 }
 
-/** Folds step-type probabilities into tier probabilities: mechanical and routine to the cheapest tier, hard to the strongest. */
+/**
+ * Folds step-type probabilities into tier probabilities: mechanical to the cheapest tier, hard to the
+ * strongest, routine to the tier below the strongest (the cheapest tier when there are only two).
+ */
 export function tierProbsFrom(stepProbs: Record<string, number>, policy: Policy): Record<string, number> {
+  const n = policy.tiers.length;
   const cheapest = policy.tiers[0].name;
-  const strongest = policy.tiers[policy.tiers.length - 1].name;
-  const out: Record<string, number> = { [cheapest]: 0, [strongest]: 0 };
+  const strongest = policy.tiers[n - 1].name;
+  const middle = n >= 3 ? policy.tiers[n - 2].name : cheapest;
+  const out: Record<string, number> = Object.fromEntries(policy.tiers.map((t) => [t.name, 0]));
   for (const [step, p] of Object.entries(stepProbs)) {
-    const t = step === "hard" ? strongest : cheapest;
+    const t = step === "hard" ? strongest : step === "routine" ? middle : cheapest;
     out[t] += p;
   }
   return out;

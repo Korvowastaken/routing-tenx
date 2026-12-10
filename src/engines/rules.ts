@@ -6,6 +6,8 @@ export const rulesEngine: Engine = {
   async suggest(f: Features, policy: Policy): Promise<Advice> {
     const cheapest = policy.tiers[0].name;
     const strongest = policy.tiers[policy.tiers.length - 1].name;
+    // With three or more tiers, one signal points one step below the top; two point to the top.
+    const nextUp = policy.tiers[Math.max(0, policy.tiers.length - 2)].name;
     const base = { engine: "rules" };
 
     if (f.callIndex === 0) {
@@ -17,8 +19,8 @@ export const rulesEngine: Engine = {
         rationale: `Two or more run signals firing (${f.firing.join(", ")}): the work has got hard.` };
     }
     if (f.firing.length === 1) {
-      return { ...base, tier: strongest, effort: "medium", confidence: 0.6,
-        rationale: `One run signal firing (${f.firing[0]}): watch, but not yet enough to move.` };
+      return { ...base, tier: policy.tiers.length >= 3 ? nextUp : strongest, effort: "medium", confidence: 0.6,
+        rationale: `One run signal firing (${f.firing[0]}): ${policy.tiers.length >= 3 ? "lean one tier up" : "watch, but not yet enough to move"}.` };
     }
     if (f.callIndex >= 3) {
       return { ...base, tier: cheapest, effort: "medium", confidence: 0.85,

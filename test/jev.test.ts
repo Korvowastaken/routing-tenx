@@ -5,8 +5,11 @@ import { features, policy } from "./helpers.ts";
 describe("jev engine", () => {
   it("folds step types into tiers", () => {
     const t = tierProbsFrom({ mechanical: 0.6, routine: 0.3, hard: 0.1 }, policy);
-    expect(t.cheap).toBeCloseTo(0.9);
+    expect(t.cheap).toBeCloseTo(0.6);
+    expect(t.middle).toBeCloseTo(0.3);
     expect(t.strong).toBeCloseTo(0.1);
+    const two = tierProbsFrom({ mechanical: 0.6, routine: 0.3, hard: 0.1 }, { ...policy, tiers: [policy.tiers[0], policy.tiers[2]] });
+    expect(two.cheap).toBeCloseTo(0.9);
   });
   it("asks about the next step without the issue text and reports tier probabilities", async () => {
     let sent: any;
@@ -26,7 +29,8 @@ describe("jev engine", () => {
       recent: { lastAction: "read(x)", lastResult: "code", earlierAction: null, agentNote: null } }), policy);
     expect(a.tier).toBe("strong");
     expect(a.confidence).toBeCloseTo(0.7);
-    expect(a.tierProbs?.cheap).toBeCloseTo(0.3);
+    expect(a.tierProbs?.cheap).toBeCloseTo(0.2);
+    expect(a.tierProbs?.middle).toBeCloseTo(0.1);
     expect(JSON.stringify(sent.state)).not.toContain("SECRET");
     expect(sent.state.last_action).toBe("read(x)");
     expect(used).toHaveLength(1);

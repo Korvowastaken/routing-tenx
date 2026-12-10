@@ -41,8 +41,9 @@ describe("policy", () => {
   it("steps up on run signals even when the engine says cheap", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
       features: features({ firing: ["failing-tests", "same-file-edits"] }),
-      advice: { ...advice(cheap.name, 0.95), tierProbs: { cheap: 0.95, strong: 0.05 } } });
-    expect(decision.to.tier).toBe(strong.name);
+      advice: { ...advice(cheap.name, 0.95), tierProbs: { cheap: 0.95, middle: 0, strong: 0.05 } } });
+    // Run signals alone move one tier up.
+    expect(decision.to.tier).toBe("middle");
   });
   it("needs the step-down bar to move down", () => {
     const below = policy.engineConfidence.stepDown - 0.05;
@@ -123,5 +124,47 @@ describe("policy", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name, effort: "medium" }),
       features: features({ medianLatencySec: policy.latencyTargetSeconds + 30 }), advice: advice(cheap.name, 0.9) });
     expect(decision.rule).not.toBe("latency-effort-down");
+  });
+});
+
+describe("three tiers", () => {
+  const probs = (cheapP: number, mid: number, hard: number) =>
+    ({ ...advice(cheap.name, cheapP), tierProbs: { cheap: cheapP, middle: mid, strong: hard } });
+  it("has a middle tier between cheap and strong", () => {
+    expect(policy.tiers.map((t) => t.name)).toEqual(["cheap", "middle", "strong"]);
+  });
+  it("steps down to the middle tier when only cheap plus middle clear the bar", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features(), advice: probs(0.6, 0.3, 0.1) });
+    expect(decision.rule).toBe("step-down");
+    expect(decision.to.tier).toBe("middle");
+  });
+  it("steps down to cheap when cheap alone clears the bar", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
+      features: features(), advice: probs(0.9, 0.05, 0.05) });
+    expect(decision.to.tier).toBe(cheap.name);
+  });
+  it("does not move up from cheap on routine weight alone", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features(), advice: probs(0.6, 0.35, 0.05) });
+    expect(decision.switched).toBe(false);
+  });
+  it("goes straight to strong when the engine expects a hard step", () => {
+    const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
+      features: features(), advice: probs(0.5, 0.1, 0.4) });
+    expect(decision.rule).toBe("step-up-model");
+    expect(decision.to.tier).toBe(strong.name);
+  });
+  it("from the middle tier, a hard step moves up and a mechanical one needs the full bar to move down", () => {
+    // Terra keeps its cache on an effort change, so it first thinks harder, then moves up.
+    const harder = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: "middle", effort: "medium" }),
+      features: features(), advice: probs(0.5, 0.1, 0.4) });
+    expect(harder.decision.rule).toBe("step-up-effort");
+    const up = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: "middle", effort: "high" }),
+      features: features(), advice: probs(0.5, 0.1, 0.4) });
+    expect(up.decision.to.tier).toBe(strong.name);
+    const stay = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: "middle" }),
+      features: features(), advice: probs(0.8, 0.15, 0.05) });
+    expect(stay.decision.rule).toBe("low-confidence");
   });
 });

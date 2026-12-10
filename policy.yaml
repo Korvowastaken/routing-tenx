@@ -1,6 +1,6 @@
 # Copperline routing policy. POLICY.md explains every rule in plain words.
 # The engine only gives advice. This file decides.
-version: 0.3.0
+version: 0.4.0
 
 # Tiers, cheapest first. Each tier names one model as provider/model-id, as Pi knows it,
 # and the price-sheet entry (prices.yaml) used to estimate its cost.
@@ -9,6 +9,9 @@ tiers:
   - name: cheap
     model: openrouter/deepseek/deepseek-v4.1-flash
     prices: deepseek-v4.1-flash
+  - name: middle
+    model: openai-codex/gpt-6.1-terra
+    prices: gpt-6.1-terra
   - name: strong
     model: openai-codex/gpt-6.2-sol
     prices: gpt-6.2-sol

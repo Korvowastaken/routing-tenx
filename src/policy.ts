@@ -65,6 +65,15 @@ export function initialState(p: Policy): RouterState {
 
 /** Summed probability of the tiers above (dir +1) or below (dir -1) rank `have`. Engines without
  * per-tier probabilities count their confidence for the tier they picked and nothing else. */
+function cheapestSureTier(p: Policy, probs: Record<string, number>, have: number, bar: number): Tier {
+  let sum = 0;
+  for (let r = 0; r < have; r++) {
+    sum += probs[p.tiers[r].name] ?? 0;
+    if (sum >= bar) return p.tiers[r];
+  }
+  return p.tiers[have - 1];
+}
+
 function pAround(p: Policy, a: Advice, have: number, dir: 1 | -1): number {
   if (a.tierProbs) {
     let sum = 0;
@@ -115,7 +124,11 @@ export function decide(x: DecideInput): DecideOutput {
   const have = rank(p, cur.name);
   const bars = p.engineConfidence;
   // Probability the engine gives to tiers above and below the current one.
-  const probAbove = pAround(p, advice, have, +1);
+  // Moving up on the engine's word needs a hard step: with tier probabilities, only the strongest
+  // tier's share counts. (Jev gives routine steps some weight even on reading steps; counting them
+  // would move up from the cheapest tier far more often for no gain.)
+  const top = p.tiers.length - 1;
+  const probAbove = advice.tierProbs ? (have < top ? advice.tierProbs[p.tiers[top].name] ?? 0 : 0) : pAround(p, advice, have, +1);
   const probBelow = pAround(p, advice, have, -1);
   const signalsUp = f.firing.length >= p.stepUp.signalsNeeded;
   // The wait between switches only applies once a switch has happened.
@@ -123,7 +136,7 @@ export function decide(x: DecideInput): DecideOutput {
   const engineUp = probAbove >= bars.stepUp;
   const slow = f.medianLatencySec !== null && f.medianLatencySec > p.latencyTargetSeconds;
   const upReason = [
-    engineUp ? `the ${advice.engine} engine gives a stronger tier ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
+    engineUp ? `the ${advice.engine} engine gives ${advice.tierProbs ? p.tiers[top].name : "a stronger tier"} ${probAbove.toFixed(2)} (bar ${bars.stepUp})` : "",
     signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
   ].filter(Boolean).join(" and ");
 
@@ -142,7 +155,8 @@ export function decide(x: DecideInput): DecideOutput {
   } else if ((engineUp && have < p.tiers.length - 1) || signalsUp) {
     const pr = prices.models[cur.prices];
     const atTop = have === p.tiers.length - 1;
-    const target = want > have ? advice.tier : p.tiers[Math.min(have + 1, p.tiers.length - 1)].name;
+    // The engine asking for a hard step goes to the top; run signals alone go one tier up.
+    const target = engineUp ? (advice.tierProbs ? p.tiers[top].name : advice.tier) : p.tiers[Math.min(have + 1, top)].name;
     if (p.stepUp.effortFirst && pr.effortChangeKeepsCache && EFFORTS.indexOf(s.effort) < EFFORTS.indexOf("high")) {
       effort = raiseEffort(s.effort);
       rule = "step-up-effort";
@@ -163,7 +177,9 @@ export function decide(x: DecideInput): DecideOutput {
     rule = "low-confidence";
     why = `The ${advice.engine} engine leans to ${advice.tier} (${probBelow.toFixed(2)}), below the ${bars.stepDown} bar for moving down, so the model stays.`;
   } else if (want < have) {
-    const target = tierOf(p, advice.tier);
+    // The cheapest tier the engine is sure enough of: the share of that tier and every tier below it
+    // must clear the step-down bar. (Mechanical 0.6 + routine 0.3 lands on the middle tier, not the cheapest.)
+    const target = advice.tierProbs ? cheapestSureTier(p, advice.tierProbs, have, bars.stepDown) : tierOf(p, advice.tier);
     const cand = estimate(target);
     const premium = cand.usd - (stay?.usd ?? 0);
     const saving = steady(cur) - steady(target);

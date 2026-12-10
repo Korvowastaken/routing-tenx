@@ -1,4 +1,4 @@
-# Copperline routing policy, version 0.3.0
+# Copperline routing policy, version 0.4.0
 
 This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). The router follows that file and nothing else. Changing a number there changes the router's behaviour. Changing this page doesn't, so the two are kept in step and share one version number.
 
@@ -9,11 +9,13 @@ This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). T
 | Tier | Model | Input | Cached input | Cache write | Output | Cache lasts |
 |---|---|---|---|---|---|---|
 | cheap | DeepSeek V4.1 Flash (`openrouter/deepseek/deepseek-v4.1-flash`) | $0.30 | $0.006 | $0.30 | $1.20 | 60 min |
+| middle | GPT-6.1 Terra (`openai-codex/gpt-6.1-terra`) | $1.00 | $0.05 | $1.25 | $5.00 | 30 min |
 | strong | GPT-6.2 Sol (`openai-codex/gpt-6.2-sol`) | $2.00 | $0.10 | $2.50 | $10.00 | 30 min |
 
 - Prices are US dollars per million tokens, at list price. They were checked on 7 December 2026 (sources in `research/research-providers.md`; the full sheet is [`prices.yaml`](prices.yaml)).
 - For DeepSeek we use the higher, peak-hour price, so estimates are never optimistic.
-- The strong model costs 6.7× the cheap one for input and 8.3× for output. The brief asks for at least 3×.
+- The strong model costs 6.7× the cheap one for input and 8.3× for output. The brief asks for at least 3×. The middle tier costs half of strong.
+- Middle and strong are both OpenAI models on the same login, but they don't share a cache: a switch between them starts cold, like any other switch (we measured this; see `research/observed/README.md`).
 - Two providers: OpenAI (through a ChatGPT subscription login) and DeepSeek (through OpenRouter, paid per token).
 - **Start tier:** strong. **Pinned model** (used when routing is off, and for configuration A): GPT-6.2 Sol.
 
@@ -22,7 +24,7 @@ This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). T
 Two engines can give advice. Either one can be swapped in (`/route engine rules` or `/route engine jev`) without changing a single rule on this page.
 
 - **rules** uses no AI. It looks at the session: how many calls so far, and which warning signals (below) are firing.
-- **jev** asks a small hosted model, Jev (`typesafe/jev-1.14` through OpenRouter), what kind of step comes next: *mechanical*, *routine* or *hard*. Mechanical and routine steps point to the cheap tier, and hard steps point to strong. Jev sees only what the agent just did and what came back. It never sees the task text, so a sentence planted in a ticket can't steer it. Each Jev call costs about $0.00004.
+- **jev** asks a small hosted model, Jev (`typesafe/jev-1.14` through OpenRouter), what kind of step comes next: *mechanical*, *routine* or *hard*. Mechanical steps point to cheap, routine steps to middle, and hard steps to strong. Jev sees only what the agent just did and what came back. It never sees the task text, so a sentence planted in a ticket can't steer it. Each Jev call costs about $0.00004.
 
 ## Warning signals from the run
 
@@ -46,15 +48,17 @@ Each rule's name in brackets is the `rule` field in the trace.
 2. **No more than 6 model switches per task** (`no-switch-max`). After 6 switches the model stays put for the rest of the task.
 
 3. **Step up when the work gets hard** (`step-up-effort`, `step-up-model`, `stay-at-top`). The router moves up if either of these is true:
-   - the engine gives a stronger tier a probability of at least **0.3**, or
+   - the engine gives the strong tier (a *hard* step) a probability of at least **0.3**, or
    - at least **2** warning signals are firing at once, whatever the engine says.
 
-   It first tries the cheaper fix: *think harder on the same model* (raise effort one step, up to high). It only does this when the provider keeps its cache across an effort change; GPT-6.2 Sol does, DeepSeek doesn't. Once effort is at high, or effort can't be changed cheaply, it moves to the stronger model. At the top tier there is nowhere to go, and the rule says so.
+   A hard step goes straight to strong. Warning signals alone move one tier up. Routine weight never moves the router up: Jev gives routine steps some weight even when the agent is only reading code, and counting it would move up from cheap about three times as often (13 of 54 replayed steps instead of 5).
+
+   It first tries the cheaper fix: *think harder on the same model* (raise effort one step, up to high). It only does this when the provider keeps its cache across an effort change; Sol and Terra do, DeepSeek doesn't. Once effort is at high, or effort can't be changed cheaply, it moves to the stronger model. At the top tier there is nowhere to go, and the rule says so.
 
    The bar for moving up (0.3) is much lower than the bar for moving down (0.85). Moving up by mistake only costs money. Moving down by mistake can fail the task.
 
 4. **Step down only when it is safe and pays** (`low-confidence`, `step-down-mid-fix`, `step-down-not-quiet`, `step-down-no-payback`, `step-down`). The router moves to a cheaper tier only if all of these hold:
-   - the engine gives the cheaper tier a probability of at least **0.85**;
+   - the engine gives the cheaper tier, counted together with every tier below it, a probability of at least **0.85**. The router moves to the cheapest tier that clears this bar: mechanical 0.9 goes to cheap; mechanical 0.6 plus routine 0.3 goes to middle;
    - no fix is in progress: no file has been edited since the last clean test run, so the model that starts a fix finishes it;
    - the last **3** calls in a row were quiet;
    - the move pays for itself within **8** calls. A new model can't read the old model's cache, so its first call pays to write the whole conversation again. The router prices that extra cost, and the saving on each later call, before it moves.
