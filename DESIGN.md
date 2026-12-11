@@ -86,3 +86,12 @@ How we tested it:
 - In every Best run, the first trace record is `plugin_loaded`, with the policy version and engine.
 - Traces are written to `/logs/agent/route` inside the task container and come back with the trial.
 - `scripts/summarize.mjs` copies them to `traces/`, with the task's outcome added to each decision.
+
+## Related work
+
+- **LiteLLM's router** (docs.litellm.ai/docs/routing) chooses among deployments of *one* model name: shuffle, least-busy, lowest latency, lowest usage or lowest cost. It doesn't route by how hard the work is. Its cost-based strategy would always pick the cheapest tier, because it has no quality signal. The closest idea to ours is its *session affinity*, which keeps a session on the deployment it started on. That is the same instinct as our switch rule: a move must pay back the cache it loses.
+- **Anthropic's prompt-caching documentation** is the reason `effortChangeKeepsCache` is set per provider rather than assumed. On Anthropic models, changing the thinking settings invalidates cached message blocks, and changing effort can too. On the Codex login we measured the opposite: the cache survived an effort change. Neither source says a cache is shared across models, so the cold-switch price rests on our own probes.
+- **Anthropic's "Demystifying evals for AI agents"** frames two of our findings:
+  - "Everything the grader checks should be clear from the task description." Several hidden tests here check details the issue never states, such as an exact name or a precomputed hash (KNOWN_GAPS.md, "Lookups and recall").
+  - Shared state in the environment "can artificially inflate performance." Here, the open internet let a model fetch the merged fix.
+  - We follow its advice to read transcripts before trusting a score. That reading is how we found the lookups.

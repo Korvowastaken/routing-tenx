@@ -50,6 +50,7 @@ Every gap we know of, in the work and in the evidence. Draft of 9 December, writ
 
 ## The evidence
 
+- **The held-out run is a pilot, not a ranking.** It has 5 tasks with one trial per configuration. Each task moves the pass rate by 20 points, and a single run can't separate luck from consistency (pass@1 is pass^1). Anthropic's guidance on agent evals suggests 20–50 tasks for firm conclusions. RESULTS.md reports per-task outcomes, and CLAIMS.md claims nothing that one task flipping would undo.
 - **Tuning was small.** We tuned the policy on three SWE-rebench tasks (markdownify-200, black-4952, isort-2491), one run per configuration, and tuned the Jev question on 54 steps from those same runs. These numbers set the bars (0.85 down, 0.3 up), the `notMidFix` rule and the output estimate.
 - **One run per task and configuration.** Models vary from run to run, and a single pass or fail is weak evidence about any one task.
 - **On the tuning tasks, routing didn't beat the cheap model.**
