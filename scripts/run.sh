@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Run configurations through Harbor on a list of SWE-rebench task ids.
 #
-#   scripts/run.sh A HELDOUT.md                  # configuration A on every id in HELDOUT.md
-#   scripts/run.sh A,B,Best HELDOUT.md           # all three, one task at a time
-#   scripts/run.sh Best psf__black-4952 pycqa__isort-2491
+#   scripts/run.sh A,B,Best HELDOUT.md   # all three, one task at a time
 #
 # Run from the repo root in WSL2 (or Linux) with Docker and harbor 0.28.0.
+# Agent setup (Pi install) gets 3x Harbor's 6 minutes: slow downloads timed it out.
 # Ids come from the arguments, or from any file named as an argument (every owner__repo-N in it).
 # A trial that already finished (a reward and no infrastructure error) is skipped, so after a
 # subscription limit or a crash the same command resumes where it stopped.
@@ -52,7 +51,7 @@ for id in "${IDS[@]}"; do
     job="$name"; n=2
     while [ -e "jobs/$job" ]; do job="$name-r$n"; n=$((n + 1)); done
     COMMON=(-d "$DATASET" -i "swe-rebench/$id" --no-delete -o jobs --job-name "$job" -a pi_routed:PiRouted
-      --ak version=1.8.0 --ak "auth_file=$AUTH_FILE")
+      --agent-setup-timeout-multiplier 3 --ak version=1.8.0 --ak "auth_file=$AUTH_FILE")
     case "$c" in
       A) cfg=(-m "$MODEL_A" --ak route_enabled=false) ;;
       B) cfg=(-m "$MODEL_B" --ak route_enabled=false) ;;
