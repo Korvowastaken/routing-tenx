@@ -28,7 +28,7 @@ export PATH="$HOME/.local/bin:$PATH"
 
 IDS=()
 for a in "$@"; do
-  if [ -f "$a" ]; then mapfile -t found < <(grep -oE '[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-[0-9]+' "$a" | awk '!s[$0]++'); IDS+=("${found[@]}")
+  if [ -f "$a" ]; then mapfile -t found < <(grep -oE '[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-[0-9]+(_[a-z]+)?' "$a" | awk '!s[$0]++'); IDS+=("${found[@]}")
   else IDS+=("$a"); fi
 done
 [ ${#IDS[@]} -gt 0 ] || { echo "no task ids given" >&2; exit 1; }

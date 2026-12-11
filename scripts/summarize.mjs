@@ -31,7 +31,7 @@ const cheapModel = policy.tiers[0].model;
 let ids;
 if (args.heldout) {
   // HELDOUT.md: every token that looks like owner__repo-NUMBER is a task id.
-  ids = [...new Set(readFileSync(args.heldout, "utf8").match(/[\w.-]+__[\w.-]+-\d+/g) ?? [])];
+  ids = [...new Set(readFileSync(args.heldout, "utf8").match(/[\w.-]+__[\w.-]+-\d+(?:_[a-z]+)?/g) ?? [])];
 } else ids = String(args.tasks ?? "").split(",").filter(Boolean);
 if (!ids.length) throw new Error("no task ids: pass --heldout HELDOUT.md or --tasks a,b");
 
