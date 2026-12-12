@@ -60,7 +60,7 @@ const checks = [];
 const check = (what, want, have) => checks.push({ what, ok: want === have, want, have });
 const passedRow = rowOf("Tasks passed |") ?? rowOf("Tasks passed");
 const passableRow = rowOf("Tasks passed among");
-const spendRow = rowOf("Total spend, paid / list");
+const spendRow = rowOf("Spend on the counted trials above, paid / list")?.map((x) => x.replace(/ \(\d+ trials\)$/, ""));
 CONFIGS.forEach((c, i) => {
   const g = got[c];
   check(`${c} tasks passed`, passedRow?.[i], `${g.passed} / ${g.tasks}`);
@@ -75,8 +75,12 @@ const best = ex.filter((r) => r.config === "Best");
 const s1 = best.every((r) => r.routeTrace && r.sessionCompactions + r.routeCompactions === 0) ? 0 : null;
 const s2 = best.every((r) => r.routeTrace && r.policyPaths.every((p) => p === "/installed-agent/routed-harness/policy.yaml")) ? 0 : null;
 const look = lines(join(ROOT, "runs/predictions/s3-lookups.jsonl")).map((l) => JSON.parse(l));
-const zeroCache = ex.filter((r) => r.config !== "A").reduce((a, r) => a + r.deepseekZeroCache, 0);
-const s3 = look.length === zeroCache && look.every((r) => !r.error && r.native_tokens_cached === 0) ? 0 : look.some((r) => r.native_tokens_cached > 0) ? 1 : null;
+// S3: join every candidate's generation id to its saved provider record.
+const byId = new Map(look.map((r) => [r.id, r]));
+const cands = ex.flatMap((r) => r.s3CandidateIds ?? []);
+const recs = cands.map((id) => (id ? byId.get(id) : undefined));
+const s3 = recs.some((r) => r && !r.error && r.native_tokens_cached > 0) ? 1 : recs.every((r) => r && !r.error && r.native_tokens_cached === 0) ? 0 : null;
+check("every S3 candidate has a provider record with the same generation id", recs.filter(Boolean).length + " of " + cands.length, cands.length + " of " + cands.length);
 const outcomes = { S1: s1, S2: s2, S3: s3 };
 const scored = Object.entries(outcomes).filter(([, o]) => o !== null);
 const brier = scored.reduce((a, [k, o]) => a + (P[k] - o) ** 2, 0) / scored.length;

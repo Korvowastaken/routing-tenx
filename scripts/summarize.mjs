@@ -287,7 +287,7 @@ out.push(`# Results`, ``,
   `- Wall-clock: "agent run" is Pi alone; "whole trial" is Harbor's start to finish. The first configuration run on a task builds its Docker image (often 10–20 min), so compare configurations on the agent-run time.`, ``);
 out.push(`## Summary (${ids.length} task ids)`, ``,
   `| Figure | A | B | Best |`, `|---|---|---|---|`);
-const row = (label, f) => out.push(`| ${label} | ${CONFIGS.map((c) => f(F[c])).join(" | ")} |`);
+const row = (label, f) => out.push(`| ${label} | ${CONFIGS.map((c) => f(F[c], c)).join(" | ")} |`);
 row("Tasks passed", (f) => `${f.passed} / ${ids.length}${f.missing.length ? ` (${f.missing.length} not run)` : ""}`);
 if (oracleOk.length) row(`Tasks passed among the ${oracleOk.length} the maintainers' fix passes here (runs/oracle/)`, (f) => `${f.passedPassable} / ${oracleOk.length}`);
 // With no passes there is no cost per pass; say so and show what was spent instead of a bare "n/a".
@@ -299,8 +299,10 @@ row("… uncached input (incl. cache writes), paid", (f) => part(f, f.split.unca
 row("… output, paid", (f) => part(f, f.split.output));
 row("Cost per passed task, list-price estimate", (f) => perPass(f, f.perPassedList, f.list.total));
 row("… cached / uncached / output, list", (f) => (f.passed ? `${usd(f.splitList.cached)} / ${usd(f.splitList.uncached)} / ${usd(f.splitList.output)}` : "–"));
-row("Total spend, paid / list", (f) => `${usd(f.paid.total)} / ${usd(f.list.total)}`);
-row("Spend on every attempt, reruns and setup failures included, paid / list", (f) => `${usd(f.allPaid)} / ${usd(f.allList)} (${f.attempts} attempts)`);
+const INDEX = existsSync(join(DEST, "runs", "heldout-index.json")) ? JSON.parse(readFileSync(join(DEST, "runs", "heldout-index.json"), "utf8")).attempts : null;
+const indexed = (c) => (INDEX ? INDEX.filter((a) => a.config === c && ids.includes(a.task)).length : null);
+row("Spend on the counted trials above, paid / list", (f) => `${usd(f.paid.total)} / ${usd(f.list.total)} (${f.ran} trials)`);
+row("Spend on every attempt with a result file, reruns, setup failures and voided trials included, paid / list", (f, c) => `${usd(f.allPaid)} / ${usd(f.allList)} (${f.attempts} of ${indexed(c) ?? "?"} attempts in runs/heldout-index.json${indexed(c) > f.attempts ? "; the others were stopped in setup, with no result file and no model calls" : ""})`);
 row("Cache hit rate (cache reads ÷ prompt tokens)", (f) => pct(f.cacheHit));
 row("Median latency per LLM call", (f) => (f.medianLatency === null ? "n/a" : `${f.medianLatency.toFixed(1)} s`));
 const mins = (x) => (x === null ? "n/a" : `${(x / 60).toFixed(1)} min`);
