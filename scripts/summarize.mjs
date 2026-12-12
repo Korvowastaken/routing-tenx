@@ -310,7 +310,15 @@ row("Spend on the counted trials above, paid / list", (f) => `${usd(f.paid.total
 row("Spend on every attempt with a result file, reruns, setup failures and voided trials included, paid / list", (f, c) => `${usd(f.allPaid)} / ${usd(f.allList)} (${f.attempts} of ${indexed(c) ?? "?"} attempts in runs/heldout-index.json${indexed(c) > f.attempts ? "; the others were stopped in setup, with no result file and no model calls" : ""})`);
 row("Cache hit rate, main session (cache reads ÷ prompt tokens)", (f) => pct(f.cacheHit));
 row("Cache hit rate, every call (main session, Jev, sub-agents)", (f) => pct(f.cacheHitAll));
-row("Median latency per LLM call, main session (Jev and sub-agent calls carry no duration)", (f) => (f.medianLatency === null ? "n/a" : `${f.medianLatency.toFixed(1)} s`));
+row("Median latency per LLM call, main session (Jev and sub-agent calls carry no per-call duration)", (f) => (f.medianLatency === null ? "n/a" : `${f.medianLatency.toFixed(1)} s`));
+// Sub-agents record only their total time and call count (delegate_end), so this is time per call
+// including the child's tool runs, not model latency. Jev calls record no time at all.
+const childPace = (c) => {
+  const ends = ids.map((id) => chosen[c][id]).filter(Boolean).flatMap((t) => t.routeFiles.filter((f) => f.endsWith(".jsonl")).flatMap((f) => readJsonl(f).filter((x) => x.kind === "delegate_end")));
+  const calls = ends.reduce((s, x) => s + (x.turns ?? 0), 0);
+  return calls ? `${(ends.reduce((s, x) => s + (x.durationMs ?? 0), 0) / calls / 1000).toFixed(1)} s over ${calls} calls in ${ends.length} sub-tasks` : "no sub-tasks";
+};
+row("Sub-agent time per call (total sub-task time ÷ calls; includes the child's tool runs, so an upper bound on model latency)", (f, c) => childPace(c));
 const mins = (x) => (x === null ? "n/a" : `${(x / 60).toFixed(1)} min`);
 row("Median wall-clock per task, agent run only", (f) => mins(f.medianWall));
 row("Median wall-clock per task, whole trial (image build, Pi install, agent, tests)", (f) => mins(f.medianTotal));
@@ -383,6 +391,39 @@ if (switchRows.length) {
     out.push(`| ${id} | ${d.callIndex} | ${d.from?.tier ?? "–"} → ${d.to.tier} | ${d.rule}: ${String(d.why).replace(/\|/g, "/")} | ${usd(d.estimates.stay?.usd)} | ${usd(est.usd)} | ${usd(next.listUsd)} | ${next.usage?.cacheRead ?? 0} of ${(next.usage?.input ?? 0) + (next.usage?.cacheRead ?? 0) + (next.usage?.cacheWrite ?? 0)} tokens |`);
   }
   out.push(``);
+}
+// What each switch lost, from the Best session file and route trace: the old model's warm cache,
+// the earlier models' thinking blocks (Pi drops another model's thinking after a switch), and the
+// API change. The new model's first call shows the cost: how much of its prompt came from cache.
+const lossRows = [];
+let compactions = 0;
+for (const id of ids) {
+  const t = chosen.Best[id];
+  const trace = t?.routeFiles.find((f) => f.endsWith(".jsonl"));
+  if (!t?.sessFile || !trace) continue;
+  const sess = readJsonl(t.sessFile);
+  compactions += sess.filter((e) => e.type === "compaction").length + readJsonl(trace).filter((r) => r.kind === "compaction").length;
+  const calls = sess.filter((e) => e.type === "message" && e.message?.role === "assistant" && e.message.usage).map((e) => e.message);
+  for (const d of readJsonl(trace).filter((r) => r.kind === "decision" && r.switched)) {
+    const k = d.callIndex, to = d.to.model.split("/").slice(1).join("/");
+    const before = calls.slice(0, k), first = calls[k];
+    if (!first) continue;
+    const last = before.at(-1);
+    const prompt = (u) => (u?.input ?? 0) + (u?.cacheRead ?? 0) + (u?.cacheWrite ?? 0);
+    lossRows.push({ id, k, from: d.from?.model.split("/").pop(), to: to.split("/").pop(),
+      left: prompt(last?.usage), thinking: before.filter((x) => x.model !== to).reduce((s, x) => s + (x.content ?? []).filter((c) => c.type === "thinking").length, 0),
+      api: `${last?.api} → ${first.api}`, returning: before.some((x) => x.model === to),
+      read: first.usage.cacheRead ?? 0, firstPrompt: prompt(first.usage) });
+  }
+}
+if (lossRows.length) {
+  out.push(`## What each switch lost`, ``,
+    `For every held-out model switch, from Best's own session file: how much warm prompt the old model had cached on its last call (the new model can't read it), how many thinking blocks from other models were in the history (Pi drops another model's thinking after a switch, so the new model never sees why earlier steps were taken), whether the API format changed (Pi converts the history), and what the new model's first call actually read from cache. That last column is measured; the dropped thinking follows Pi's documented behaviour, because the request Pi sent isn't recorded.`, ``,
+    `| Task | Call | Move | Warm prompt left on the old model | Other models' thinking blocks in history | API | New model's first call: cache read of prompt |`, `|---|---|---|---|---|---|---|`);
+  for (const r of lossRows) out.push(`| ${r.id} | ${r.k} | ${r.from} → ${r.to}${r.returning ? " (returning)" : ""} | ${r.left.toLocaleString("en-US")} tokens | ${r.thinking} | ${r.api} | ${r.read.toLocaleString("en-US")} of ${r.firstPrompt.toLocaleString("en-US")} tokens (${(100 * r.read / r.firstPrompt).toFixed(0)}%) |`);
+  const cold = lossRows.filter((r) => r.read === 0).length;
+  out.push(``, `- ${cold} of ${lossRows.length} switches started fully cold: the whole prompt was paid again. The ${lossRows.length - cold} moves back to a model used earlier in the task found part of its cache still warm.`,
+    `- Compactions in Best's held-out sessions: ${compactions}. The plugin treats a compaction as a cache reset (DESIGN.md, "Compaction"); no held-out session reached the compaction threshold, so that path is shown only by unit tests.`, ``);
 }
 const fetched = CONFIGS.flatMap((c) => ids.map((id) => chosen[c][id]).filter((t) => t?.lookups.length));
 out.push(`## Code-host fetches`, ``,
