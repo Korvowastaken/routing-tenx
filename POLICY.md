@@ -68,7 +68,7 @@ Each rule's name in brackets is the `rule` field in the trace.
    - the engine gives the cheaper tier, counted together with every tier below it, a probability of at least **0.85**. The router moves to the cheapest tier that clears this bar: mechanical 0.9 goes to cheap; mechanical 0.6 plus routine 0.3 goes to middle;
    - no fix is in progress. Successful `edit` and `write` calls and recognized shell writes keep the fix in progress until a clean test run.
    - the last **3** calls in a row were quiet;
-   - the move pays for itself within **8** calls. A new model can't read the old model's cache, so its first call pays to write the whole conversation again. The router prices that extra cost, and the saving on each later call, before it moves.
+   - the move pays for itself within **8** calls. A new model can't read the old model's cache, so its first call pays to write the whole conversation again. The router applies the same long-prompt price steps to the first call and to each later call when it estimates payback.
 
 5. **Wait between switches** (`no-switch-too-soon`). After a model switch, the router stays at least **3** calls before switching again. This doesn't apply before the first switch.
 
@@ -76,15 +76,15 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
 
-8. **Cost ceiling: $3.00 per task** (`cost-ceiling`). Once a task's list-price spend reaches $3.00, every later call goes to the cheapest tier the floors allow, even after the switch cap.
+8. **Cost ceiling: $3.00 per task, as a downgrade threshold** (`cost-ceiling`). It moves later calls to the cheapest allowed tier; it can't stop a call already running. The $3.00 threshold includes list-price estimates for main-session and sub-agent calls plus Jev's reported cost. At the threshold, the rules engine takes over from Jev and routing picks the cheapest tier the floors allow, even after the switch cap.
 
 9. **Floors for sensitive code** (`floor`). Once the agent has read, edited, listed or searched a file under `payments/`, `auth/`, `billing/` or `crypto/`, or named such a path in a shell command, the task stays at or above the **strong** tier, including after compaction or resume. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine.
 
 If none of these rules applies, the model stays where it is (`stay`), and its cache stays warm.
 
-Two cases skip the rules:
-- Requests Pi makes outside the agent's own work, such as the summary written when Pi compacts a long conversation, always go to the pinned model.
-- If the engine fails (no answer or an error), the rules engine advises instead, and the trace says so.
+Requests Pi makes outside the agent's own work, such as the summary written when Pi compacts a long conversation, always go to the pinned model.
+
+If Jev is unavailable, returns an incomplete or invalid answer, or throws an error, the rules engine advises instead and the trace records `engine fallback`.
 
 ## Sub-tasks (the second level of routing)
 
@@ -101,7 +101,7 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
 - **At most 4 sub-tasks per task, each stopped after 10 minutes** (`delegate-limit`).
 - **Floors apply to sub-tasks too** (`delegate-floor`). A spec that names a file under a protected path runs on strong.
 - **Off switch** (`delegate-off`). When routing is off, sub-tasks run on the pinned model.
-- **Costs count.** A sub-agent's calls are priced, added to the task's receipt and counted toward the cost ceiling.
+- **Costs count.** A sub-agent's calls are priced, added to the task's receipt and counted toward the cost ceiling. At the ceiling, new sub-tasks use the cheapest tier their spec's floor allows (`cost-ceiling`).
 
 ## Turning it off
 
@@ -117,7 +117,7 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
   - the list-price estimate and what was actually paid per token;
   - the cache hit rate;
   - the estimated cost of the same tokens on the pinned model.
-- Every decision is one line in the trace file (`traces/`).
+- Every decision is one line in the trace file (`traces/`). Its `economics` object records the price and payback figures the policy used when it evaluated a step-down, plus the category of the deciding rule when applicable.
 
 ## Changes after the held-out run
 
@@ -127,5 +127,9 @@ The held-out results come from the router at tag `policy-0.5.0`. After the run, 
 2. **No stale cache after compaction.** The saved cache ledger is restored once per resumed session, and entries from before the latest compaction are skipped (`src/index.ts`, `src/features.ts`).
 3. **Precedence is floor, then ceiling, then switch cap, then engine.** Before the fix, the $3.00 ceiling was checked after the switch cap, so a task that had used its 6 switches could stay on an expensive tier past the ceiling (`src/policy.ts`, rules 2, 8 and 9 above).
 4. **Shell edits count as a fix in progress.** `notMidFix` used to count only `edit` and `write`. It now also counts recognized shell writes (`sed -i`, redirects into files, `tee`, `git apply`, `patch`, Python writing a file) (`src/features.ts`).
+5. **Payback uses long-prompt prices.** Both the switch estimate and the saving per later call now apply the model's price steps (`src/policy.ts`).
+6. **Missing or invalid Jev advice triggers fallback.** The rules engine takes over and the trace records the failure (`src/engines/jev.ts`, `src/index.ts`).
+7. **Decision traces record switch economics.** The `economics` object shows the evaluated payback figures and why the policy approved or blocked the switch (`src/policy.ts`).
+8. **Main calls, Jev, and sub-agents share the cost ceiling.** At the threshold, the router skips Jev and sends later calls and new sub-tasks to the cheapest tier their floors allow (`src/index.ts`, `src/delegate.ts`).
 
 Each fix has regression tests in `test/`. `git diff policy-0.5.0 -- src` shows the exact code changes.

@@ -20,7 +20,7 @@ That replay overstated the middle tier. It checked Jev's answers one at a time, 
 
 Jev's routine weight shows up mostly right after an edit, which is exactly when the mid-fix rule holds the model. So in 0.5.0 the middle tier comes in on the way up instead. A hard share from 0.3 to under 0.6 moves one tier up; 0.6 or more goes straight to strong. Replayed on those 0.4.0 traces, all three step-ups would have gone to middle. On two of the tasks the hard share later rose to 0.70–0.95, which would have taken the run on to strong, after one effort raise on Terra (which keeps its cache across an effort change).
 
-Engines return advice only. `decide()` in `src/policy.ts` is a pure function of features, advice, router state, prices and the cache ledger. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine. Router state retains the highest floor reached in the task. Switching engines (`/route engine jev|rules`, `ROUTE_ENGINE`, or `route_engine` in Harbor) changes nothing in the policy. If the engine throws, the rules engine advises instead, and the trace records it.
+Engines return advice only. `decide()` in `src/policy.ts` is a pure function of features, advice, router state, current spend, prices and the cache ledger. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine. Router state retains the highest floor reached in the task. Switching engines (`/route engine jev|rules`, `ROUTE_ENGINE`, or `route_engine` in Harbor) changes nothing in the policy. If Jev is unavailable or its classification is incomplete or invalid, the rules engine advises and the trace records `engine fallback`. The router skips Jev once the sum of main and delegate list-price estimates and Jev's reported cost reaches $3.00.
 
 ## Two levels of routing
 
@@ -29,11 +29,11 @@ Engines return advice only. `decide()` in `src/policy.ts` is a pure function of 
 | 1. Between LLM calls | before every main-session request | Pi's own context, unchanged: system prompt, tools, full history. The plugin never rewrites the request (no `before_provider_request` handler). It chooses only the model and effort. | A model switch re-sends the whole prefix uncached to the new model (priced below). An effort change costs nothing extra on the Codex login. |
 | 2. Sub-tasks | when the agent calls the `delegate` tool | Only the written spec, plus three lines saying it's a sub-agent and must report back. The child is a separate `pi --mode json -p --no-session --no-extensions --no-skills` process. Search and review sub-tasks get read-only tools. | A cold start on the child's model: the spec, plus whatever the child reads. The parent's cache is untouched; it gains one tool result. Child usage is priced, added to the receipt and the cost ceiling, and reported to Pi with `appendUsage` (kind `subagent`). |
 
-The policy picks the sub-task's tier from its kind (`delegate.byKind`), lifted to a floor when the spec names a protected path. A sub-task has no warm prefix to lose, so it's the cheapest moment to use a cheaper model.
+The policy picks the sub-task's tier from its kind (`delegate.byKind`), lifted to a floor when the spec names a protected path. Once the task reaches the cost ceiling, the sub-task uses the cheapest tier its floor allows. A sub-task has no warm prefix to lose, so it's the cheapest moment to use a cheaper model.
 
 ## Switch-cost model (`src/cost.ts`)
 
-Before every decision, the router estimates the next call twice: once if the model stays, and once for each candidate tier. Both go into the trace (`estimates.stay`, `estimates.candidates`).
+Before every decision, the router estimates the next call twice: once if the model stays, and once for each candidate tier. Both go into the trace (`estimates.stay`, `estimates.candidates`). The `economics` object records the evaluated step-down premium, steady saving per call, payback call count, and payback limit. The count is null when a switch would never pay back. Fields the policy did not compute are null. `decidedBy` identifies the final rule category when applicable.
 
 ```
 prompt = prefix + new                     prefix = last reported prompt tokens; new ≈ chars/4 since then
@@ -42,7 +42,7 @@ read   = min(warm(model), prefix)          warm = tokens the model cached on its
 cost   = read·r + (prompt − read)·w + out·o, times any long-prompt price step
 ```
 
-Here `r` is the cache-read price, `w` the cache-write price (the input price where there is no write fee), and `o` the output price, all from `prices.yaml`. `out` is the median output of the session's last 10 calls (300 before any). A step down is allowed only if `(switch estimate − stay estimate) ÷ (steady per-call saving)` is at most `paybackCalls` (8).
+Here `r` is the cache-read price, `w` the cache-write price (the input price where there is no write fee), and `o` the output price, all from `prices.yaml`. `out` is the median output of the session's last 10 calls (300 before any). A step down is allowed only if `(switch estimate − stay estimate) ÷ (steady per-call saving)` is at most `paybackCalls` (8). The per-call saving assumes a fully warm prefix on both tiers and applies the same long-prompt price steps as the switch estimate.
 
 **When a switch pays.** Take a 60K-token prefix with 2K new tokens and 300 output tokens:
 - Staying warm on GPT-6.2 Sol costs about $0.014.

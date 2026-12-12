@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeJevEngine, tierProbsFrom } from "../src/engines/jev.ts";
+import { JevUnavailableError, makeJevEngine, tierProbsFrom } from "../src/engines/jev.ts";
 import { features, policy } from "./helpers.ts";
 
 describe("jev engine", () => {
@@ -35,8 +35,8 @@ describe("jev engine", () => {
     expect(sent.state.last_action).toBe("read(x)");
     expect(used).toHaveLength(1);
   });
-  it("gives no advice when Jev is missing", async () => {
+  it("reports Jev unavailable when the classifier host is missing", async () => {
     const engine = makeJevEngine(() => undefined);
-    expect((await engine.suggest(features(), policy)).confidence).toBe(0);
+    await expect(engine.suggest(features(), policy)).rejects.toThrow(JevUnavailableError);
   });
 });

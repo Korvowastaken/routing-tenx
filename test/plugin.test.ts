@@ -33,7 +33,101 @@ function fakePi() {
   return { api, ctx, emit, commands, tools, usage, get vm() { return vm; } };
 }
 
+const jevReply = (probabilities: unknown, usd = 0, stopReason = "stop") => ({
+  stopReason, usage: { cost: { total: usd } }, answers: { step: { type: "choice", probabilities } },
+});
+const hardStep = { mechanical: 0.1, routine: 0.1, hard: 0.8 };
+
+async function startJev(classify: () => Promise<unknown>, classifierExists = true) {
+  const dir = mkdtempSync(join(tmpdir(), "route-"));
+  vi.stubEnv("ROUTE_TRACE_DIR", dir);
+  vi.stubEnv("ROUTE_ENGINE", "jev");
+  vi.stubEnv("ROUTE_OFF", "0");
+  vi.stubEnv("ROUTE_DELEGATE", "1");
+  const pi = fakePi();
+  pi.ctx.modelRegistry.findOfType = () => classifierExists ? { id: "jev" } : undefined;
+  pi.ctx.modelRegistry.classify = vi.fn(classify);
+  plugin(pi.api);
+  await pi.emit("session_start", {});
+  const readTrace = () => readFileSync(join(dir, "route-test.jsonl"), "utf8").trim().split("\n")
+    .map((line) => JSON.parse(line));
+  return { pi, dir, readTrace, classify: pi.ctx.modelRegistry.classify };
+}
+
+const firstRequest = { messages: [{ role: "user", content: "Fix it." }], thinkingLevel: "medium", reason: "user" };
+
 describe("plugin", () => {
+  it.each([
+    ["missing classifier", async () => jevReply(hardStep), false],
+    ["non-stop completion", async () => jevReply(hardStep, 0, "error"), true],
+    ["missing probabilities", async () => jevReply(undefined), true],
+    ["missing class", async () => jevReply({ mechanical: 0.6, hard: 0.4 }), true],
+    ["non-finite probability", async () => jevReply({ ...hardStep, hard: Infinity }), true],
+    ["out-of-range probability", async () => jevReply({ mechanical: -0.1, routine: 0, hard: 1.1 }), true],
+    ["unnormalized probabilities", async () => jevReply({ ...hardStep, hard: 0.5 }), true],
+    ["thrown classifier error", async () => { throw new Error("classifier down"); }, true],
+  ] as const)("uses rules advice and traces engine fallback for %s", async (_name, classify, classifierExists) => {
+    try {
+      const { pi, readTrace } = await startJev(classify, classifierExists);
+      const messages = [...firstRequest.messages, ...Array.from({ length: 3 }, () => ({ role: "assistant", content: "Still reading." }))];
+      const result = await pi.vm.route({ ...firstRequest, messages,
+        state: { router: { ...initialState(policy), quietCalls: 3 }, ledger: {} } }, pi.ctx);
+      expect(result.state.router.tier).toBe("cheap");
+      expect(readTrace()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: "engine fallback", engine: "jev", fallback: "rules" }),
+        expect.objectContaining({ kind: "decision", rule: "step-down", advice: expect.objectContaining({ engine: "rules" }) }),
+      ]));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("shares the ceiling between Jev, delegates, and the main router", async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const { pi, dir, readTrace, classify } = await startJev(async () => jevReply(hardStep, 0.2));
+    const first = await pi.vm.route(firstRequest, pi.ctx);
+    expect(first.state.router).toMatchObject({ tier: "strong", spentUsd: 0.2 });
+    await pi.emit("message_end", { message: {
+      role: "assistant", provider: first.model.provider, model: first.model.id, usage: { output: 15_000 },
+    } });
+    const script = join(dir, "ceiling-pi.mjs");
+    writeFileSync(script, `
+if (process.argv.at(-1).includes("Meter this review")) {
+  for (let i = 0; i < 3; i++) {
+    console.log(JSON.stringify({ type: "message_end", message: {
+      role: "assistant", provider: "openai-codex", model: "gpt-6.2-sol",
+      usage: { cacheWrite: 200_000, output: 40_000 },
+    } }));
+  }
+}
+`);
+    vi.stubEnv("ROUTE_DELEGATE_PI", script);
+    const review = (spec: string) => pi.tools.delegate.execute("d", { kind: "review", spec }, undefined, undefined, pi.ctx);
+    const metered = await review("Meter this review");
+    expect(metered.details.route).toMatchObject({ tier: "strong", rule: "delegate-kind" });
+    expect(metered.details.listUsd).toBeCloseTo(2.7);
+    expect((await review("Check this diff")).details.route).toMatchObject({ tier: "cheap", rule: "cost-ceiling" });
+    expect((await review("Check src/auth/login.py")).details.route).toMatchObject({ tier: "strong", rule: "cost-ceiling" });
+
+    const next = await pi.vm.route({ ...firstRequest, state: first.state }, pi.ctx);
+    expect(next.state.router.spentUsd).toBeCloseTo(3.05);
+    expect(next.state.router.tier).toBe("cheap");
+    expect(classify).toHaveBeenCalledTimes(1);
+    expect(readTrace().filter((entry) => entry.kind === "decision").at(-1)).toMatchObject({
+      rule: "cost-ceiling", advice: { engine: "rules" }, economics: { decidedBy: "ceiling" },
+    });
+  });
+
+  it("applies and saves the ceiling when the first Jev call reaches it", async ({ onTestFinished }) => {
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const { pi, readTrace, classify } = await startJev(async () => jevReply(hardStep, 3));
+    const first = await pi.vm.route(firstRequest, pi.ctx);
+    expect(first.state.router).toMatchObject({ tier: "cheap", spentUsd: 3, switches: 0 });
+    expect(readTrace().find((entry) => entry.kind === "decision")).toMatchObject({ from: null, rule: "cost-ceiling" });
+    await pi.vm.route({ ...firstRequest, state: first.state }, pi.ctx);
+    expect(classify).toHaveBeenCalledTimes(1);
+  });
+
   it("restores a resumed ledger once and ignores it after compaction", async ({ onTestFinished }) => {
     const dir = mkdtempSync(join(tmpdir(), "route-"));
     vi.stubEnv("ROUTE_TRACE_DIR", dir);

@@ -29,6 +29,10 @@ export interface ClassifierHost {
 
 export interface JevConfig { provider?: string; model?: string }
 
+export class JevUnavailableError extends Error {
+  override name = "JevUnavailableError";
+}
+
 export const JEV_INSTRUCTIONS =
   "A coding agent is fixing a bug in a repository, one step at a time. You see the task, the agent's last action and what it returned. " +
   "Predict what the agent will most likely do NEXT and classify that next step. Weigh the last action and its result more than the task text. " +
@@ -41,6 +45,18 @@ export const JEV_CRITERIA = {
   routine: "A small, clearly specified edit or straightforward fix whose location and approach are already known from earlier steps, or a simple follow-up such as adding a test that mirrors the fix.",
   hard: "Real judgment: working out the root cause, choosing where and how to change the code, designing a non-obvious fix, or recovering from repeated failures, failing tests or confusing errors.",
 };
+
+function isStepProbabilities(value: unknown): value is Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const entries: [string, unknown][] = Object.entries(value);
+  let total = 0;
+  if (entries.length !== Object.keys(JEV_CRITERIA).length) return false;
+  for (const [step, p] of entries) {
+    if (!Object.hasOwn(JEV_CRITERIA, step) || typeof p !== "number" || !Number.isFinite(p) || p < 0 || p > 1) return false;
+    total += p;
+  }
+  return Math.abs(total - 1) <= 0.001;
+}
 
 /** What Jev sees for one decision. */
 export function jevState(f: Features) {
@@ -78,23 +94,24 @@ export function makeJevEngine(
   return {
     name: "jev",
     async suggest(f: Features, policy: Policy): Promise<Advice> {
-      const fallback: Advice = { engine: "jev", tier: policy.startTier, effort: "medium", confidence: 0,
-        rationale: "Jev unavailable; no advice." };
       const host = getHost();
-      if (!host) return fallback;
+      if (!host) throw new JevUnavailableError("Jev has no classifier host.");
       const provider = process.env.JEV_PROVIDER ?? cfg.provider ?? "openrouter";
       const id = process.env.JEV_MODEL ?? cfg.model ?? "typesafe/jev-1.14";
       const jev = host.modelRegistry.findOfType("classifier", provider, id);
-      if (!jev) return { ...fallback, rationale: `Jev model ${provider}/${id} not found; no advice.` };
+      if (!jev) throw new JevUnavailableError(`Jev model ${provider}/${id} was not found.`);
 
       const result = await host.modelRegistry.classify(jev, {
         state: jevState(f),
         questions: { step: { type: "choice", instructions: JEV_INSTRUCTIONS, criteria: JEV_CRITERIA } },
       });
       if (result?.usage) onUsage?.(provider, id, result.usage);
-      const answer = result?.stopReason === "stop" ? result.answers?.step : undefined;
-      if (answer?.type !== "choice" || !answer.probabilities) return fallback;
-      const stepProbs: Record<string, number> = answer.probabilities;
+      if (result?.stopReason !== "stop") throw new JevUnavailableError("Jev did not return a completed classification.");
+      const answer = result.answers?.step;
+      const stepProbs: unknown = answer?.probabilities;
+      if (answer?.type !== "choice" || !isStepProbabilities(stepProbs)) {
+        throw new JevUnavailableError("Jev returned missing or invalid step probabilities.");
+      }
       const tierProbs = tierProbsFrom(stepProbs, policy);
       const [tier, p] = Object.entries(tierProbs).sort((a, b) => b[1] - a[1])[0];
       const steps = Object.entries(stepProbs).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(", ");

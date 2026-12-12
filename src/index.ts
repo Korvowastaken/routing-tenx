@@ -56,7 +56,9 @@ export default function (pi: ExtensionAPI) {
     jev: makeJevEngine(
       () => hostCtx,
       (provider, model, usage) => {
-        routerUsd += usage?.cost?.total ?? 0;
+        const usd = usage?.cost?.total ?? 0;
+        routerUsd += usd;
+        spentUsd += usd;
         trace?.write("engine_usage", { engine: "jev", provider, model, usage });
         // Count the router's own calls in Pi's session cost (Harbor's cost_usd leaves them out,
         // so summarize.py adds them back from the trace).
@@ -141,18 +143,18 @@ export default function (pi: ExtensionAPI) {
       }
 
       const features = extractFeatures(request.messages as unknown as PiMessage[], policy, { coldPrefix: coldAfterCompaction });
-      const engine = engines[engineName] ?? rulesEngine;
+      const engine = spentUsd >= policy.costCeilingPerTask ? rulesEngine : engines[engineName] ?? rulesEngine;
       let advice: Advice;
       try {
         advice = await engine.suggest(features, policy);
       } catch (err) {
+        trace?.write("engine fallback", { engine: engine.name, fallback: rulesEngine.name, error: String(err) });
         advice = await rulesEngine.suggest(features, policy);
         advice = { ...advice, rationale: `${engine.name} failed (${String(err)}); rules used instead. ${advice.rationale}` };
       }
-      const prev = request.state?.router;
       const { decision, state } = decide({
-        features, advice, policy, prices, ledger, nowMs: Date.now(),
-        state: prev ? { ...prev, spentUsd } : undefined,
+        features, advice, policy, prices, ledger, nowMs: Date.now(), spentUsd,
+        state: request.state?.router,
       });
       lastDecision = decision;
       recentDecisions.push(decision);
@@ -263,7 +265,7 @@ export default function (pi: ExtensionAPI) {
       files: Type.Optional(Type.Array(Type.String(), { description: "Files the sub-task is about" })),
     }),
     async execute(_id: string, params: { kind: DelegateKind; spec: string; files?: string[] }, signal: AbortSignal | undefined, _onUpdate: unknown, ctx: ExtensionContext) {
-      const route = routeDelegate(policy, params.kind, params.spec, params.files ?? [], { off, done: delegations });
+      const route = routeDelegate(policy, params.kind, params.spec, params.files ?? [], { off, done: delegations, spentUsd });
       trace?.write("delegate_route", { subtask: params.kind, specChars: params.spec.length, files: params.files ?? [], ...route });
       if (!route.ok) return { content: [{ type: "text", text: `Not delegated: ${route.why}` }], details: { route } };
       delegations++;
@@ -340,7 +342,7 @@ export default function (pi: ExtensionAPI) {
             `Router ${off ? "OFF" : "on"}, engine ${engineName}, policy ${policy.version} (${policyPath})`,
             `Tiers: ${policy.tiers.map((t) => `${t.name}=${t.model}`).join(", ")}`,
             lastDecision ? `Last: ${lastDecision.to.tier}/${lastDecision.to.effort} — ${lastDecision.why}` : "No decision yet.",
-            `List-price spend so far: $${spentUsd.toFixed(4)}`,
+            `Spend toward the cost ceiling: $${spentUsd.toFixed(4)}`,
           ].join("\n"));
       }
     },

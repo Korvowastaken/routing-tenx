@@ -4,8 +4,8 @@
 
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { CacheLedger, estimateForTier, paybackCalls } from "./cost.ts";
-import type { Advice, CallEstimate, Decision, Effort, Features, Policy, PriceSheet, RouterState, Tier } from "./types.ts";
+import { CacheLedger, estimateForTier, paybackCalls, priceMultiplier } from "./cost.ts";
+import type { Advice, CallEstimate, Decision, DecisionEconomics, Effort, Features, Policy, PriceSheet, RouterState, Tier } from "./types.ts";
 import { EFFORTS } from "./types.ts";
 
 export function loadPolicy(path: string): Policy {
@@ -49,6 +49,7 @@ export interface DecideInput {
   features: Features;
   advice: Advice;
   state: RouterState | undefined; // undefined on the first call
+  spentUsd?: number; // current spend, including any engine usage for this decision
   policy: Policy;
   prices: PriceSheet;
   ledger: CacheLedger;
@@ -101,6 +102,7 @@ export function decide(x: DecideInput): DecideOutput {
   const { features: f, advice, policy: p, prices, ledger, nowMs } = x;
   const first = x.state === undefined;
   const s = x.state ?? initialState(p);
+  const spentUsd = x.spentUsd ?? s.spentUsd;
   const cur = tierOf(p, s.tier);
   // Output of the next call: the session's recent median, or 300 tokens before any call has answered
   // (an 800-token guess ran 3-4x above the output of the tuning runs).
@@ -109,7 +111,7 @@ export function decide(x: DecideInput): DecideOutput {
   // Steady state: the cost of a later call once this tier's cache is warm on the whole prefix.
   const steady = (t: Tier) => {
     const pr = prices.models[t.prices];
-    const m = 1e-6;
+    const m = priceMultiplier(pr, est.prefixTokens + est.newTokens) / 1e6;
     return (f.prefixTokens * pr.cacheRead + f.newTokensEstimate * pr.cacheWrite + est.expectedOutputTokens * pr.output) * m;
   };
 
@@ -124,6 +126,13 @@ export function decide(x: DecideInput): DecideOutput {
   let effort: Effort = s.effort;
   let rule = "stay";
   let why = "Nothing calls for a change, so the model stays put and its cache stays warm.";
+  const economics: DecisionEconomics = {
+    premiumUsd: null,
+    steadySavingPerCallUsd: null,
+    paybackCalls: null,
+    paybackLimit: null,
+    decidedBy: null,
+  };
 
   const want = rank(p, advice.tier);
   const have = rank(p, cur.name);
@@ -150,21 +159,24 @@ export function decide(x: DecideInput): DecideOutput {
     signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
   ].filter(Boolean).join(" and ");
 
-  if (s.spentUsd >= p.costCeilingPerTask) {
+  if (spentUsd >= p.costCeilingPerTask) {
     tier = floorTier ?? p.tiers[0].name;
     rule = "cost-ceiling";
-    why = `List-price spend of $${s.spentUsd.toFixed(2)} reached the $${p.costCeilingPerTask} ceiling, so use ${tier}, the cheapest tier allowed.`;
+    economics.decidedBy = "ceiling";
+    why = `Task spend of $${spentUsd.toFixed(2)} reached the $${p.costCeilingPerTask} ceiling, so use ${tier}, the cheapest tier allowed.`;
   } else if (first) {
     const trusted = want >= 0 && (want < rank(p, p.startTier) ? advice.confidence >= bars.stepDown
       : want > rank(p, p.startTier) ? advice.confidence >= bars.stepUp : false);
     tier = trusted ? advice.tier : p.startTier;
     effort = trusted ? advice.effort : "medium";
     rule = trusted ? "start-engine" : "start-default";
+    if (trusted) economics.decidedBy = "quality-bar";
     why = trusted
       ? `First call: the ${advice.engine} engine picked ${tier} (${advice.confidence.toFixed(2)} confidence).`
       : `First call: start on ${tier}, the policy's start tier.`;
   } else if (s.switches >= p.noSwitch.maxSwitchesPerTask) {
     rule = "no-switch-max";
+    economics.decidedBy = "cap";
     why = `Already switched ${s.switches} times on this task, the most the policy allows.`;
   } else if ((engineUp && have < p.tiers.length - 1) || signalsUp) {
     const pr = prices.models[cur.prices];
@@ -174,6 +186,7 @@ export function decide(x: DecideInput): DecideOutput {
     if (p.stepUp.effortFirst && pr.effortChangeKeepsCache && EFFORTS.indexOf(s.effort) < EFFORTS.indexOf("high")) {
       effort = raiseEffort(s.effort);
       rule = "step-up-effort";
+      economics.decidedBy = "quality-bar";
       why = `Moving up is called for (${upReason}): think harder on the same model first, which keeps the cache.`;
     } else if (atTop) {
       rule = "stay-at-top";
@@ -185,10 +198,12 @@ export function decide(x: DecideInput): DecideOutput {
       tier = target;
       effort = advice.effort;
       rule = "step-up-model";
+      economics.decidedBy = "quality-bar";
       why = `Move up to ${tier}: ${upReason}.`;
     }
   } else if (want < have && probBelow < bars.stepDown) {
     rule = "low-confidence";
+    economics.decidedBy = "quality-bar";
     why = `The ${advice.engine} engine leans to ${advice.tier} (${probBelow.toFixed(2)}), below the ${bars.stepDown} bar for moving down, so the model stays.`;
   } else if (want < have) {
     // The cheapest tier the engine is sure enough of: the share of that tier and every tier below it
@@ -198,6 +213,10 @@ export function decide(x: DecideInput): DecideOutput {
     const premium = cand.usd - (stay?.usd ?? 0);
     const saving = steady(cur) - steady(target);
     const payback = paybackCalls(premium, saving);
+    economics.premiumUsd = premium;
+    economics.steadySavingPerCallUsd = saving;
+    economics.paybackCalls = Number.isFinite(payback) ? payback : null;
+    economics.paybackLimit = p.stepDown.paybackCalls;
     if (p.stepDown.notMidFix && f.editsSincePassingTests > 0) {
       rule = "step-down-mid-fix";
       why = `A fix is in progress (${f.editsSincePassingTests} edit(s) since the last clean test run), so the model that started it finishes it.`;
@@ -209,11 +228,13 @@ export function decide(x: DecideInput): DecideOutput {
       why = `Switched only ${s.callsSinceSwitch} call(s) ago; the policy waits ${p.noSwitch.minCallsBetweenSwitches}.`;
     } else if (payback > p.stepDown.paybackCalls) {
       rule = "step-down-no-payback";
+      economics.decidedBy = "price";
       why = `Moving to ${target.name} costs $${premium.toFixed(4)} up front (cold cache) and would take ${payback === Infinity ? "forever" : payback} calls to pay back; the limit is ${p.stepDown.paybackCalls}.`;
     } else {
       tier = target.name;
       effort = advice.effort;
       rule = "step-down";
+      economics.decidedBy = "price";
       why = `Quiet for ${s.quietCalls} calls and the switch pays back in ${payback} call(s): move down to ${tier}.`;
     }
   } else if (slow && EFFORTS.indexOf(s.effort) > EFFORTS.indexOf("low") && prices.models[cur.prices].effortChangeKeepsCache) {
@@ -224,12 +245,14 @@ export function decide(x: DecideInput): DecideOutput {
     && (EFFORTS.indexOf(advice.effort) > EFFORTS.indexOf(s.effort) ? !slow : s.quietCalls >= p.stepDown.quietCalls)) {
     effort = advice.effort;
     rule = "effort-only";
+    economics.decidedBy = "quality-bar";
     why = `Same tier, effort ${s.effort} → ${effort} as the ${advice.engine} engine suggests.`;
   }
 
   if (floorTier !== null && rank(p, tier) < rank(p, floorTier)) {
     tier = floorTier;
     rule = "floor";
+    economics.decidedBy = "floor";
     const protectedPaths = f.pathsTouched.filter((path) => p.floors.some((floor) =>
       floor.minTier === floorTier && floor.paths.some((prefix) => `/${path}`.includes(`/${prefix}`))));
     why = protectedPaths.length
@@ -246,7 +269,7 @@ export function decide(x: DecideInput): DecideOutput {
     callsSinceSwitch: switched ? 0 : s.callsSinceSwitch + (first ? 0 : 1),
     quietCalls: f.firing.length === 0 ? s.quietCalls + 1 : 0,
     switches: s.switches + (switched ? 1 : 0),
-    spentUsd: s.spentUsd,
+    spentUsd,
   };
   const { taskText: _t, ...features } = f;
   const decision: Decision = {
@@ -262,6 +285,7 @@ export function decide(x: DecideInput): DecideOutput {
     advice,
     floorTier,
     estimates: { stay, candidates },
+    economics,
     features,
   };
   return { decision, state };

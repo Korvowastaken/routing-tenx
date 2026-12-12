@@ -49,6 +49,7 @@ describe("policy", () => {
       features: features(), advice: { ...advice(cheap.name, 1 - bar), tierProbs: { cheap: 1 - bar, strong: bar } } });
     expect(decision.rule).toBe("step-up-model");
     expect(decision.to.tier).toBe(policy.tiers[1].name);
+    expect(decision.economics).toMatchObject({ decidedBy: "quality-bar", paybackCalls: null });
   });
   it("steps up on run signals even when the engine says cheap", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: cheap.name }),
@@ -88,6 +89,22 @@ describe("policy", () => {
     expect(["step-down", "step-down-no-payback"]).toContain(decision.rule);
     expect(decision.estimates.stay?.cacheWarm).toBe(true);
   });
+  it.each([
+    { prompt: 271_999, warmTokens: 160_000, rule: "step-down", tier: "middle", calls: 8, saving: 0.0157 },
+    { prompt: 272_000, warmTokens: 160_000, rule: "step-down", tier: "middle", calls: 8, saving: 0.0157 },
+    { prompt: 272_001, warmTokens: 160_000, rule: "step-down", tier: "middle", calls: 8, saving: 0.0314 },
+    { prompt: 272_001, warmTokens: 150_000, rule: "step-down-no-payback", tier: "strong", calls: 9, saving: 0.0314 },
+  ])("decides $rule at $prompt prompt tokens with $calls payback calls", ({ prompt, warmTokens, rule, tier, calls, saving }) => {
+    const ledger = new CacheLedger();
+    const prefixTokens = prompt - 500;
+    ledger.record(strong.model, base.nowMs - 1000, { input: 0, cacheRead: prefixTokens, cacheWrite: 0, output: 0 });
+    ledger.record(policy.tiers[1].model, base.nowMs - 1000, { input: 0, cacheRead: warmTokens, cacheWrite: 0, output: 0 });
+    const { decision } = decide({ ...base, ledger, state: state({ tier: strong.name }),
+      features: features({ prefixTokens, newTokensEstimate: 500 }), advice: advice("middle") });
+    expect(decision).toMatchObject({ rule, to: { tier },
+      economics: { decidedBy: "price", paybackCalls: calls, paybackLimit: 8 } });
+    expect(decision.economics.steadySavingPerCallUsd).toBeCloseTo(saving, 6);
+  });
   it("waits between switches", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name, callsSinceSwitch: 1, switches: 1 }),
       features: features(), advice: advice(cheap.name) });
@@ -115,6 +132,7 @@ describe("policy", () => {
       features: features(), advice: advice(strong.name) });
     expect(decision.to.tier).toBe(cheap.name);
     expect(decision.rule).toBe("cost-ceiling");
+    expect(decision.economics).toMatchObject({ decidedBy: "ceiling", paybackCalls: null });
   });
   it("moves past the switch cap at the cost ceiling and stays on the cheapest tier", () => {
     const input = { ...base, ledger: new CacheLedger(), features: features(), advice: advice(strong.name) };

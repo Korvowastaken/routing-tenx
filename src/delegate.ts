@@ -37,7 +37,7 @@ export function routeDelegate(
   kind: DelegateKind,
   spec: string,
   files: string[],
-  opts: { off: boolean; done: number },
+  opts: { off: boolean; done: number; spentUsd?: number },
 ): DelegateRoute {
   const rank = (t: string) => policy.tiers.findIndex((x) => x.name === t);
   const tierModel = (t: string) => policy.tiers[rank(t)].model;
@@ -53,6 +53,11 @@ export function routeDelegate(
     return { ok: true, tier: pinnedTier, model: policy.pinnedModel, effort: pick.effort, rule: "delegate-off", why: "The router is off, so the sub-task runs on the pinned model." };
 
   const floor = floorFor(policy, pathsInSpec(spec, files));
+  if ((opts.spentUsd ?? 0) >= policy.costCeilingPerTask) {
+    const tier = floor ?? policy.tiers[0].name;
+    return { ok: true, tier, model: tierModel(tier), effort: pick.effort, rule: "cost-ceiling",
+      why: `The task reached its $${policy.costCeilingPerTask} ceiling, so the ${kind} sub-task runs on ${tier}, the cheapest tier allowed.` };
+  }
   if (floor && rank(floor) > rank(pick.tier))
     return { ok: true, tier: floor, model: tierModel(floor), effort: pick.effort, rule: "delegate-floor",
       why: `The spec names a protected path, so the ${kind} sub-task runs on ${floor} instead of ${pick.tier}.` };

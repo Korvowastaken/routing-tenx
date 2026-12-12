@@ -121,6 +121,14 @@ export interface CallEstimate {
   breakdown: { cacheRead: number; cacheWrite: number; input: number; output: number };
 }
 
+export interface DecisionEconomics {
+  premiumUsd: number | null;
+  steadySavingPerCallUsd: number | null;
+  paybackCalls: number | null;
+  paybackLimit: number | null;
+  decidedBy: "price" | "quality-bar" | "floor" | "ceiling" | "cap" | null;
+}
+
 export interface Decision {
   id: string;
   at: string; // ISO time
@@ -134,6 +142,7 @@ export interface Decision {
   advice: Advice;
   floorTier: string | null;
   estimates: { stay: CallEstimate | null; candidates: CallEstimate[] };
+  economics: DecisionEconomics;
   features: Omit<Features, "taskText">;
 }
 
