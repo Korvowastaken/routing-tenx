@@ -14,6 +14,7 @@ These are 5 held-out SWE-rebench tasks, one run each, graded by each repository'
 |---|---|---|---|
 | Tasks passed | 2 of 5 | 2 of 5, the same two | 2 of 5, the same two |
 | List cost per passed task | $0.50 | **$0.31 (37% less than A)** | $0.23 |
+| Actually paid, all 5 tasks | **$0** (flat subscription) | $0.24 | $0.33 |
 | Median agent time per task | 5.2 min | **3.2 min** | 13.4 min |
 
 - **Failed tasks:** none added. The router failed no task that the frontier model passed.
@@ -23,10 +24,10 @@ These are 5 held-out SWE-rebench tasks, one run each, graded by each repository'
 
 ## What an engineer will see
 
-- **A status line on every call:** the model, the effort and the reason, for example "Move up to middle: the jev engine gives strong 0.47 (bar 0.3)".
+- **`/route`** shows the router's state and its latest decision: the model, the effort and the reason, for example "Move up to middle: the jev engine gives strong 0.47 (bar 0.3)". A notice appears when a sub-task starts. There is no running status line on every call yet.
 - **`/route why`** explains the last decisions in plain words, with the estimated cost of staying against switching.
 - **A receipt at the end of each task:** the model mix, cost, cache hit rate, and an estimate of the same work on the frontier model, labelled as an estimate.
-- **Protected code:** any read or edit under `payments/`, `auth/`, `billing/` or `crypto/` runs on the frontier model only. A cheaper model's attempt is blocked before it runs.
+- **Protected code:** a file tool or shell command naming a path under `payments/`, `auth/`, `billing/` or `crypto/` runs on the frontier model only; a cheaper model's attempt is blocked before it runs. This guard was added after the held-out run and matches paths by name, so a symlink or `cd` trick can get past it ([KNOWN_GAPS.md](KNOWN_GAPS.md)). No held-out task touched such a path.
 
 ## How to turn it off
 
@@ -36,8 +37,8 @@ These are 5 held-out SWE-rebench tasks, one run each, graded by each repository'
 
 - **Design:** 20 fresh tasks, each run once in five setups: the frontier model, the router, the router without sub-tasks, Terra pinned, and the cheapest model.
 - **Rules:** network egress blocked, and every rule fixed before the trial starts ([CLAIMS.md](CLAIMS.md), "Predictions for the trial").
-- **Adopt the router** if it passes as many tasks as the frontier model at 25% less per passed task.
-- **Otherwise pin Terra or the cheapest model** if either does the same.
+- **Adopt the router** (with or without sub-tasks, whichever is cheaper per pass) if it passes at least as many tasks as the frontier model at 25% less per passed task.
+- **Otherwise pin Terra** if it meets the same test; **otherwise pin the cheapest model** if it passes at least as many tasks as the frontier model.
 - **Failing all of those, keep the frontier model.**
 
 Details, walkthroughs and every limit: [FAILURES.md](FAILURES.md), [KNOWN_GAPS.md](KNOWN_GAPS.md).

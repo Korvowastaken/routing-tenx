@@ -39,7 +39,7 @@ Best differs from A and B in three ways at once: per-call routing, the delegate 
   - Best per passed task: 1 − 0.3114 / 0.4974 = **37% below A**.
   - Per task, Best was cheaper than A on hermes (−22%), pyinfra (−78%), copier (−63%) and ytmusicapi (−54%), and dearer on fusesoc (+38%).
   - Counting the 4 passable tasks only, Best is still cheaper, at 31% below A ($0.2511 against $0.3656 per passed task).
-- **Confidence:** high that Best spent less than A on these tasks. Medium that a similar saving would hold elsewhere.
+- **Confidence:** high that Best spent less than A at list price on these 5 tasks; this claim stops there. Whether a saving holds on other tasks is a prediction, not a claim (R1 below, P = 0.75). In money actually paid, Best spent more than A ($0.24 against $0, because A ran on a flat subscription; C7).
   - 4 of 5 is a sign test with p = 0.375 (two-sided), which isn't statistically significant.
   - The saving depends heavily on what the tasks are like: on a short task such as fusesoc, climbing tiers cost more than starting on Sol (FAILURES.md).
 - **Not claimed:** the receipt's "cost on the pinned model" figure, an estimate of Best's own tokens at Sol prices. Against what A actually spent on the same task it ranged from 0.56× to 6.3×: pyinfra $0.07 against $0.12, copier $0.49 against $0.21, hermes $1.57 against $0.25. A different model uses a different number of tokens, so the figure can be wrong in either direction. Only real A runs are compared here.

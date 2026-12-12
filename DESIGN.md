@@ -38,7 +38,7 @@ The issue text itself is never sent. Tool output and the agent's note can still 
 | Level | When | Context the work receives | What it costs |
 |---|---|---|---|
 | 1. Between LLM calls | before every main-session request | Pi's own context, unchanged: system prompt, tools, full history. The plugin has no `before_provider_request` handler and never rewrites the request; it picks only the model and effort. | A model switch sends the whole prefix uncached to the new model (priced below). An effort change costs nothing extra on the Codex login. |
-| 2. Sub-tasks | when the agent calls `delegate` | Only the written spec, with three lines saying it is a sub-agent that must report back. A separate `pi --mode json -p --no-session --no-extensions --no-skills` process, loading only the floor guard. Search and review sub-tasks get read-only tools. | A cold start on the child's model. The parent's cache is untouched and gains one tool result. Child usage is priced and counted on the receipt and the ceiling. |
+| 2. Sub-tasks | when the agent calls `delegate` | Of the parent's conversation, only the written spec, with three lines saying it is a sub-agent that must report back. The child can still load project context files from the folder it runs in (KNOWN_GAPS.md). A separate `pi --mode json -p --no-session --no-extensions --no-skills` process, loading only the floor guard. Search and review sub-tasks get read-only tools. | A cold start on the child's model. The parent's cache is untouched and gains one tool result. Child usage is priced and counted on the receipt and the ceiling. |
 
 - **Sub-task tier:** set by its kind (`delegate.byKind`), and raised to a floor when the spec names a protected path. A sub-task has no warm prefix to lose, so it is the cheapest moment to use a cheaper model.
 - **Floors, before tools run:** in the main session, a `tool_call` handler checks each path against the tier of the model that asked. Below the floor, it blocks the call, records `floor_guard` and makes the floor sticky, so the next call routes at or above it. A child's guard does the same, and reports the block back to the parent.
@@ -46,7 +46,7 @@ The issue text itself is never sent. Tool output and the agent's note can still 
 
 ## Switch-cost model (`src/cost.ts`)
 
-Before every decision, the router estimates the next call for staying and for each candidate tier. Both go into the trace (`estimates.stay`, `estimates.candidates`), along with the payback figures (`economics`).
+Before every main-session routing decision, the router estimates the next call for staying and for each candidate tier. Sub-task routes, and calls made with routing off or for Pi's own summaries, are not estimated; a sub-task is always a cold start, and its usage is reported when it ends. Both go into the trace (`estimates.stay`, `estimates.candidates`), along with the payback figures (`economics`).
 
 ```
 prompt = prefix + new                  prefix = last reported prompt tokens; new ≈ characters ÷ 4 since then

@@ -23,8 +23,8 @@ This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). T
 
 Two engines can give advice. Either one can be swapped in (`/route engine rules` or `/route engine jev`) without changing a single rule on this page.
 
-- **rules** uses no AI. It looks at the session: how many calls so far, and which warning signals (below) are firing.
-- **jev** asks a small hosted model, Jev (`typesafe/jev-1.14` through OpenRouter), what kind of step comes next: *mechanical*, *routine* or *hard*. Mechanical steps point to cheap, routine steps to middle, and hard steps to strong. Jev sees only what the agent just did and what came back. It never sees the task text, so a sentence planted in a ticket can't steer it. Each Jev call costs about $0.00004.
+- **rules** uses no AI. It looks at the session: how many calls so far, and which warning signals (below) are firing. One signal advises one tier up; two advise the strong tier.
+- **jev** asks a small hosted model, Jev (`typesafe/jev-1.14` through OpenRouter), what kind of step comes next: *mechanical*, *routine* or *hard*. Mechanical steps point to cheap, routine steps to middle, and hard steps to strong. Jev sees only what the agent just did and what came back, never the task text itself. A sentence planted in a ticket can still reach it if the agent quotes it or a tool prints it, but it can only move a decision up or down between tiers the floors allow. Each Jev call costs about $0.00004.
 
 ## Warning signals from the run
 
@@ -50,6 +50,8 @@ Each rule's name in brackets is the `rule` field in the trace.
 3. **Step up when the work gets hard** (`step-up-effort`, `step-up-model`, `stay-at-top`). The router moves up if either of these is true:
    - the engine gives the strong tier (a *hard* step) a probability of at least **0.3**, or
    - at least **2** warning signals are firing at once, whatever the engine says.
+
+   With the **rules** engine, which gives no probabilities, the signals act through its advice: one firing signal advises the next tier up at confidence 0.6, which moves a cheap task up to middle; two or more advise strong at confidence 0.9.
 
    How far it moves depends on how sure the engine is:
    - A hard share from 0.3 to under **0.6** means "likely hard". The router moves one tier up, so from cheap it goes to middle.
