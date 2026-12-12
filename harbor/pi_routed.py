@@ -50,6 +50,15 @@ BLOCKED_HOSTS = [
     "huggingface.co", "www.huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs-us-1.huggingface.co",
     "sourcegraph.com", "codeberg.org", "swe-rebench.com", "www.swe-rebench.com",
 ]
+# Node 22 from nodejs.org into ~/.node; the stub nvm.sh puts it on PATH wherever Harbor sources nvm.
+NODE_DIRECT = (
+    "set -euo pipefail; D=https://nodejs.org/dist/latest-v22.x; "
+    "T=$(curl -fsSL --retry 3 $D/SHASUMS256.txt | grep -o 'node-v22[^ ]*-linux-x64.tar.gz' | head -1); "
+    'mkdir -p "$HOME/.node" "$HOME/.nvm"; '
+    'curl -fsSL --retry 3 "$D/$T" | tar -xz -C "$HOME/.node" --strip-components=1; '
+    """echo 'export PATH="$HOME/.node/bin:$PATH"' > "$HOME/.nvm/nvm.sh"; """
+    '. "$HOME/.nvm/nvm.sh"; node --version; npm -v'
+)
 
 
 class PiRoutedOptions(PiOptions):
@@ -75,7 +84,19 @@ class PiRouted(Pi):
     async def install(self, environment: BaseEnvironment) -> None:
         # Pi's install clones nvm from GitHub. In the held-out run the clone broke mid-download
         # ("curl 92 HTTP/2 stream ... CANCEL") on 2 of 7 trials, failing them before any model ran.
-        # Use HTTP/1.1 for git, and retry the install up to 5 times, 30 s apart. Same for A, B and Best.
+        # On 12 Dec GitHub ran at ~13 KB/s while nodejs.org was fast, so first install Node 22 (the
+        # version nvm would pick) straight from nodejs.org, with a stub nvm.sh (adds it to PATH) for Harbor's
+        # ". ~/.nvm/nvm.sh;" calls. If that fails: HTTP/1.1 for git, and Harbor's nvm install up to
+        # 5 times, 30 s apart. Same for A, B and Best.
+        await self.ensure_system_dependencies(environment, ("curl",))
+        pi = f"{self._package_name()}@{self._version or 'latest'}"
+        try:
+            await self.exec_as_agent(
+                environment, command=f"{NODE_DIRECT} && npm install -g --ignore-scripts {pi} && pi --version"
+            )
+            return
+        except RuntimeError:
+            await self.exec_as_agent(environment, command='rm -rf "$HOME/.nvm" || true')
         await self.exec_as_root(
             environment, command="git config --system http.version HTTP/1.1 2>/dev/null || true"
         )
