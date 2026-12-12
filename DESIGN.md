@@ -70,6 +70,8 @@ So moving down is cheap and moving up is dear. That's why the bars differ (0.85 
 
 ## What a switch loses
 
+RESULTS.md, "What each switch lost", measures this for all 8 held-out switches.
+
 - **The cache.** The first call on the new model pays for the whole prefix. Returning to an earlier model within its cache lifetime finds its cache still warm, because Pi replays that model's messages unchanged (observed, `research/observed/README.md`).
 - **Reasoning.** Pi drops a previous model's thinking blocks after a switch. The new model sees the tool calls, results and visible text, but not why they were made.
 - **Formatting.** The Codex login uses OpenAI's Responses API, and DeepSeek on OpenRouter uses chat completions. Pi converts the history between them, and the plugin doesn't touch it.

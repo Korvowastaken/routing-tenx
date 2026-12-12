@@ -17,6 +17,7 @@ This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). T
 - The strong model costs 6.7× the cheap one for input and 8.3× for output. The brief asks for at least 3×. The middle tier costs half of strong.
 - Middle and strong are both OpenAI models on the same login, but they don't share a cache: a switch between them starts cold, like any other switch (we measured this; see `research/observed/README.md`).
 - Two providers: OpenAI (through a ChatGPT subscription login) and DeepSeek (through OpenRouter, paid per token).
+- **Effort levels each model really supports.** Terra and Sol take every level the policy uses (low, medium, high). DeepSeek V4.1 Flash, in Pi 1.8.0's catalog, supports only off, low, high and max, so whenever this policy asks for `medium` on DeepSeek, Pi sends `high`. In the held-out runs that happened on all 23 DeepSeek decisions (KNOWN_GAPS.md). Each decision now records the level Pi really sends (`appliedEffort`, added after the run).
 - **Start tier:** strong. **Pinned model** (used when routing is off, and for configuration A): GPT-6.2 Sol.
 
 ## The engines
