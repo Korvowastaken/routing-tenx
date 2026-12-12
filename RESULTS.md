@@ -67,7 +67,7 @@ Share of the merged fix's added source lines (15+ characters, tests, docs and ch
 
 ## Switch economics: priced before, reported after
 
-Before every call the router prices its options for that one call: staying on the current model (warm cache) and each tier it could move to (cold, unless that model saw this prompt earlier and its cache may still hold: then only the new part is written again). The table shows every held-out model switch, with the estimate it acted on and what the call then reported, both at `prices.yaml` rates. "Stay" is the estimate for the option not taken, so it was never observed.
+Before every call the router prices its options for that one call: staying on the current model (warm cache) and each tier it could move to (cold, unless that model saw this prompt earlier and its cache may still hold: then only the new part is written again). The table shows every held-out model switch, with the estimate logged before it and what the call then reported (the step-ups were decided by the engine's quality bar, not by price; only the step-down used the payback check), both at `prices.yaml` rates. "Stay" is the estimate for the option not taken, so it was never observed.
 
 Across the 87 Best calls after each task's first call (the first call has no "stay" option, so it is left out), reported ÷ estimated cost had a median of 1.02 (10th–90th percentile 0.59–1.79).
 

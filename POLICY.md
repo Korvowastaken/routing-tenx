@@ -74,7 +74,7 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 5. **Wait between switches** (`no-switch-too-soon`). After a model switch, the router stays at least **3** calls before switching again. This doesn't apply before the first switch.
 
-6. **Slow calls** (`latency-effort-down`). The target for one model call is **60 seconds**. Suppose the current model's last 5 calls have a median above that, nothing calls for a stronger model, and the model keeps its cache when effort changes. Then the router lowers effort one step, but never below *low*. While calls stay slow, effort isn't raised again.
+6. **Slow calls** (`latency-effort-down`). The target for one model call is **60 seconds**. Suppose the current model's last 5 calls have a median above that, nothing calls for a stronger model, and the model keeps its cache when effort changes. Then the router lowers effort one step, but never below *low*. While calls stay slow, this rule doesn't raise effort again; a step-up for a hard step (rule 3) still can.
 
 7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
 
@@ -111,7 +111,7 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
 
 ## Seeing what it did
 
-- `/route` shows the current model, the engine, the policy version and the spend so far.
+- `/route` shows whether routing is on, the engine, the policy version, the last routed tier and effort, and the spend so far. After `/route off` the last routed tier can be out of date until the next call.
 - `/route why` explains the last 5 decisions in plain words, with the estimated cost of staying and of switching. `/route why 20` explains the last 20.
 - `/route receipt` gives the running receipt.
 - At the end of each task, a receipt shows:
@@ -123,7 +123,7 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
 
 ## Changes after the held-out run
 
-These changes came after the freeze and are **not part of the graded result**. RESULTS.md, CLAIMS.md and MEMO.md rest only on the original held-out runs, which used the router as it stood in commit `4d53331` (10 December; tag `policy-0.5.0` contains it unchanged). Best was not rerun with these fixes. After the run, on 12 December, an independent review of the code found four edge cases. None of them occurred in any held-out trial: there were no compactions, no protected paths, no ceiling hits, and every edit was made with `edit` or `write` (FAILURES.md and `runs/predictions/extract.jsonl`). They are fixed in the code after that tag. No threshold, price or setting in `policy.yaml` changed, so the version stays 0.5.0.
+These changes came after the freeze and are **not part of the graded result**. RESULTS.md, CLAIMS.md and MEMO.md rest only on the original held-out runs, which used the router as it stood in commit `4d53331` (10 December; tag `policy-0.5.0` contains it unchanged). Best was not rerun with these fixes. After the run, on 12 December, an independent review of the code found four edge cases. None of them occurred in any held-out trial: there were no compactions, no protected paths, no ceiling hits, and every edit in a Best session was made with `edit` or `write` (FAILURES.md and `runs/predictions/extract.jsonl`). They are fixed in the code after that tag. No threshold, price or setting in `policy.yaml` changed, so the version stays 0.5.0.
 
 1. **The floor survives compaction and resume.** Before the fix, the floor was worked out again on every call from the paths still visible in the conversation, so a compaction that cut the protected tool calls removed the floor. This is the mechanism behind prediction S1. Router state now keeps the highest floor reached in the task (`src/policy.ts`, `src/types.ts`).
 2. **No stale cache after compaction.** The saved cache ledger is restored once per resumed session, and entries from before the latest compaction are skipped (`src/index.ts`, `src/features.ts`).

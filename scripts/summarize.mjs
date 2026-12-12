@@ -376,7 +376,7 @@ if (switchRows.length) {
   const sorted = [...ratios].sort((a, b) => a - b);
   const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))].toFixed(2);
   out.push(`## Switch economics: priced before, reported after`, ``,
-    `Before every call the router prices its options for that one call: staying on the current model (warm cache) and each tier it could move to (cold, unless that model saw this prompt earlier and its cache may still hold: then only the new part is written again). The table shows every held-out model switch, with the estimate it acted on and what the call then reported, both at \`prices.yaml\` rates. "Stay" is the estimate for the option not taken, so it was never observed.`, ``,
+    `Before every call the router prices its options for that one call: staying on the current model (warm cache) and each tier it could move to (cold, unless that model saw this prompt earlier and its cache may still hold: then only the new part is written again). The table shows every held-out model switch, with the estimate logged before it and what the call then reported (the step-ups were decided by the engine's quality bar, not by price; only the step-down used the payback check), both at \`prices.yaml\` rates. "Stay" is the estimate for the option not taken, so it was never observed.`, ``,
     `Across the ${ratios.length} Best calls after each task's first call (the first call has no "stay" option, so it is left out), reported ÷ estimated cost had a median of ${q(0.5)} (10th–90th percentile ${q(0.1)}–${q(0.9)}).`, ``,
     `| Task | Call | Move | Rule and reason | Est. stay | Est. switch | Reported | Cache read on the new model |`, `|---|---|---|---|---|---|---|---|`);
   for (const { id, d, est, next } of switchRows) {

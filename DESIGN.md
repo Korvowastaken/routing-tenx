@@ -66,7 +66,7 @@ cost   = read·r + (prompt − read)·w + out·o, times any long-prompt price st
 
 So moving down is cheap and moving up is dear. That's why the bars differ (0.85 down, 0.3 up), and why the router raises effort before it changes model. The cheap moments to change model are a cold cache, after a compaction and at the start of a sub-task.
 
-**Against reported usage.** RESULTS.md, "Switch economics", pairs every held-out switch with the usage the call reported. Across 87 calls, the median reported ÷ estimated cost was 1.02. Cold step-ups came out 21–49% high, because the Codex login bills uncached tokens as plain input, not at the write rate. The one step-down came out 42% low, because its output was 704 tokens against 137 guessed (CLAIMS.md, C6).
+**Against reported usage.** RESULTS.md, "Switch economics", pairs every held-out switch with the usage the call reported. Across 87 calls, the median reported ÷ estimated cost was 1.02. Cold step-ups cost 21–48% less than estimated, because the Codex login bills uncached tokens as plain input, not at the write rate. The one step-down came out 42% low, because its output was 704 tokens against 137 guessed (CLAIMS.md, C6).
 
 ## What a switch loses
 

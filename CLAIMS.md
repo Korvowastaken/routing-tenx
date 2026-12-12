@@ -73,7 +73,7 @@ Best differs from A and B in three ways at once: per-call routing, the delegate 
 
 - **Evidence:** across 87 Best calls with an estimate, reported cost ÷ estimated cost had a median of 1.02, with a 10th–90th percentile of 0.59–1.79 (RESULTS.md, "Switch economics").
   - **7 of the 8 switches were overestimated, and 1 was underestimated.**
-    - The six cold step-ups cost 21–49% less than estimated. For example, fusesoc's move to Sol was estimated at $0.0810 and reported at $0.0638. The estimate prices every uncached token at the cache-write rate, and the Codex login bills uncached tokens at the lower input rate (KNOWN_GAPS.md, "Money and prices").
+    - The six cold step-ups cost 21–48% less than estimated. For example, fusesoc's move to Sol was estimated at $0.0810 and reported at $0.0638. The estimate prices every uncached token at the cache-write rate, and the Codex login bills uncached tokens at the lower input rate (KNOWN_GAPS.md, "Money and prices").
     - The return to Terra on ytmusicapi (call 14) was priced warm, which was right. It expected to read 12,363 cached tokens and read 12,416. But it guessed 11,703 new tokens (characters ÷ 4), against 6,601 reported, so it cost $0.0081 against $0.0166 estimated.
     - The one step-down (ytmusicapi, call 6, Terra → DeepSeek) cost $0.0043 against $0.0031 estimated, **42% over**. The output was 704 tokens against 137 guessed, and 11,610 uncached input tokens against about 9,600.
   - Each decision's estimate and reported usage are side by side in `traces/<task>.jsonl` (the `estimates` and `actual` fields).
@@ -83,7 +83,7 @@ Best differs from A and B in three ways at once: per-call routing, the delegate 
 ### C7. Paid spend says more about subscriptions than about routing. Supported.
 
 - **Evidence:** A paid $0, because Sol ran on a flat ChatGPT subscription. Best paid $0.2437 and B $0.3305 (RESULTS.md).
-- **Meaning:** Best paid less than B only because its middle and strong tiers also ran on the subscription. At list price, B was cheapest ($0.2294 per passed task, against $0.3114 for Best). I don't claim that Best beats B on cost.
+- **Meaning:** Best's middle and strong tiers ran on the same flat subscription as A, so their tokens were paid at $0 per token; that is the main reason Best paid less than B, alongside its lower DeepSeek use. At list price, B was cheapest ($0.2294 per passed task, against $0.3114 for Best). I don't claim that Best beats B on cost.
 
 ## What I don't claim
 
