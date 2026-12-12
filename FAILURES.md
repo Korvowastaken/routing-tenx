@@ -65,6 +65,20 @@ Brier = (0.0004 + 0.0001 + 0.0025) / 3 = **0.0010**.
    - S3: Pi's `cacheRead` parse.
    The policy-version change is still disclosed here, because the predictions name a version.
 
+### Every plugin failure seen, matched to a scenario
+
+The brief asks for every failure of the plugin seen in the runs, each matched to a PREDICTIONS.md scenario where one fits. None of S1, S2 or S3 occurred, so no failure maps to one of them. These are the plugin's own failures and weak spots that did show up (the task failures that every configuration shared are in section 2, the harness failures in section 3):
+
+| # | Failure seen | Evidence | Scenario that fits | Why it does or doesn't fit |
+|---|---|---|---|---|
+| F1 | On fusesoc, Best climbed cheap → Terra → Sol and cost $0.20 against A's $0.15 | `traces/olofk__fusesoc-776_interface.jsonl`, decisions 5 and 14 | None | All three scenarios are about floors or cache accounting. This is a step-up policy that pays for a climb on a short task. |
+| F2 | On hermes, Best's DeepSeek sub-agent named the exact environment variable the hidden tests need, and the main session on Terra didn't use it | `runs/Best/nesquena__hermes-webui-330_interface/pi-session.jsonl` | None | A sub-task's result was ignored. No scenario covers how the parent uses a child's answer. |
+| F3 | The step-down on ytmusicapi (call 6) cost 42% more than estimated: 704 output tokens against 137 guessed | `traces/sigma67__ytmusicapi-909_interface.jsonl`, RESULTS.md "Switch economics" | Closest is S3, but it doesn't fit | S3 is the provider's cached count going missing. Here the provider reported everything correctly, and my estimator's output guess was low. |
+| F4 | Every cold step-up was overpriced by 21–49% | RESULTS.md "Switch economics" | None | The estimator prices uncached tokens at the cache-write rate, and the Codex login bills them as plain input. A known estimator bias (KNOWN_GAPS.md), not a cache-accounting failure. |
+| F5 | Delegated sub-tasks were 93% of Best's paid spend, 152 calls from 4 delegations, 3 of them on failed tasks | CLAIMS.md C4 | None | Cost behaviour of the second routing level. No scenario predicted it. |
+
+**Latent, not seen:** the mechanism behind S1 was real in the evaluated code. The floor was recomputed from visible history, so a compaction could drop it. It didn't happen, because no task compacted or touched a floored path. It was fixed after the run and labelled (POLICY.md, "Changes after the held-out run", item 1).
+
 ## 2. Held-out task failures
 
 There are 5 tasks with one scored trial per configuration. A, B and Best each passed 2: copier-2646 and fusesoc-776 ([RESULTS.md](RESULTS.md)).
