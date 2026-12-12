@@ -21,9 +21,11 @@ install, settings, login path and host block, and differ only in the model.
 Why the block: the task containers reach the internet (the model APIs need it), and in practice
 runs a model fetched the maintainers' own fix for the task from GitHub or PyPI (a merged pull
 request's .diff, a later release). That scores the lookup, not the agent. The block goes in
-after Pi and the extension are installed; the hidden tests run offline, and pages the task text
-itself links to stay reachable. The agent runs as root, so it could undo the block; the results
-script counts every attempt to reach these hosts, blocked or not.
+after Pi and the extension are installed, and is lifted when the agent finishes, before the
+hidden tests run (some tests download from GitHub themselves). It also blocks GitHub links the
+task text gives. It is a hosts-file block, not a network policy: the agent runs as root and could
+undo it, and an HTTP proxy (Docker Desktop provides one) gets around it. The results script lists
+every command that names these hosts or sets a proxy (KNOWN_GAPS.md).
 """
 
 import json
