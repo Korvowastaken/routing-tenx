@@ -37,7 +37,7 @@ A Pi extension that picks the model and reasoning effort for every LLM call, and
 ```bash
 npm ci && npm test && npm run typecheck   # unit tests for every policy rule, both engines, the cost model, the delegate tool and the floor guard
 # ROUTE_TEST_REAL_PI=1 npm test also runs one test that starts Pi's CLI offline with a fixture model; run it in a container
-node scripts/verify.mjs                   # 28 checks: every per-task outcome and cost in RESULTS.md, the totals, and the Brier score, from runs/ and runs/predictions/
+node scripts/verify.mjs                   # 31 checks: every per-task outcome and cost in RESULTS.md, the totals, and the Brier score, from runs/ and runs/predictions/
 ```
 
 Rebuilding RESULTS.md itself needs Harbor's job folders (`jobs/`, not committed: they hold Docker logs and login files). See "Run a configuration" below.
@@ -60,6 +60,7 @@ Each finding has its evidence in the repo.
 5. **The Codex login never reports cache-write tokens,** though OpenAI documents them. It does keep the cache across an effort change: 97% of the prefix was read from cache on the next call (`research/observed/`, DESIGN.md).
 6. **OpenRouter's billed price for DeepSeek isn't the catalog price.** It averaged 0.82× Pi's catalog figure, and single calls reached about 3×, because each call can go to a different upstream host. The 11 zero-cache DeepSeek responses in the held-out runs were genuine misses, served by 6 different hosts (`runs/predictions/s3-lookups.jsonl`).
 7. **A delegated sub-agent knew the answer, and the main session didn't use it.** On hermes, Best's DeepSeek sub-agent named the exact environment variable the hidden tests check, and the Terra session never built it (FAILURES.md, F2).
+8. **Pi silently raises an effort level a model doesn't support.** Its catalog maps DeepSeek V4.1 Flash's `medium` to null, so every `medium` the router asked for ran as `high`, with no warning; Terra and Sol got exactly what was asked (KNOWN_GAPS.md; `traces/`).
 
 ## Install
 
