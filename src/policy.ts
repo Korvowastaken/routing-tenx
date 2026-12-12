@@ -62,7 +62,7 @@ export interface DecideOutput {
 }
 
 export function initialState(p: Policy): RouterState {
-  return { tier: p.startTier, effort: "medium", callsSinceSwitch: 0, quietCalls: 0, switches: 0, spentUsd: 0 };
+  return { tier: p.startTier, floorTier: null, effort: "medium", callsSinceSwitch: 0, quietCalls: 0, switches: 0, spentUsd: 0 };
 }
 
 /** Summed probability of the tiers above (dir +1) or below (dir -1) rank `have`. Engines without
@@ -115,7 +115,10 @@ export function decide(x: DecideInput): DecideOutput {
 
   const stay = first ? null : estimate(cur);
   const candidates: CallEstimate[] = p.tiers.filter((t) => t.name !== cur.name || first).map(estimate);
-  const floorTier = floorFor(p, f.pathsTouched);
+  const visibleFloor = floorFor(p, f.pathsTouched);
+  const savedFloor = s.floorTier ?? null;
+  const floorTier = savedFloor !== null && rank(p, savedFloor) > (visibleFloor === null ? -1 : rank(p, visibleFloor))
+    ? savedFloor : visibleFloor;
 
   let tier = cur.name;
   let effort: Effort = s.effort;
@@ -147,7 +150,11 @@ export function decide(x: DecideInput): DecideOutput {
     signalsUp ? `run signals fire (${f.firing.join(", ")})` : "",
   ].filter(Boolean).join(" and ");
 
-  if (first) {
+  if (s.spentUsd >= p.costCeilingPerTask) {
+    tier = floorTier ?? p.tiers[0].name;
+    rule = "cost-ceiling";
+    why = `List-price spend of $${s.spentUsd.toFixed(2)} reached the $${p.costCeilingPerTask} ceiling, so use ${tier}, the cheapest tier allowed.`;
+  } else if (first) {
     const trusted = want >= 0 && (want < rank(p, p.startTier) ? advice.confidence >= bars.stepDown
       : want > rank(p, p.startTier) ? advice.confidence >= bars.stepUp : false);
     tier = trusted ? advice.tier : p.startTier;
@@ -220,25 +227,21 @@ export function decide(x: DecideInput): DecideOutput {
     why = `Same tier, effort ${s.effort} → ${effort} as the ${advice.engine} engine suggests.`;
   }
 
-  // Hard limits apply last and win over everything above.
-  if (s.spentUsd >= p.costCeilingPerTask) {
-    const cheapestOk = p.tiers.find((t) => floorTier === null || rank(p, t.name) >= rank(p, floorTier))!;
-    if (tier !== cheapestOk.name) {
-      tier = cheapestOk.name;
-      rule = "cost-ceiling";
-      why = `Spent $${s.spentUsd.toFixed(2)} of the $${p.costCeilingPerTask} ceiling: drop to the cheapest tier allowed here.`;
-    }
-  }
   if (floorTier !== null && rank(p, tier) < rank(p, floorTier)) {
     tier = floorTier;
     rule = "floor";
-    why = `The agent touched a protected path (${f.pathsTouched.filter((x) => p.floors.some((fl) => fl.paths.some((fp) => `/${x}`.includes(`/${fp}`)))).join(", ")}): ${floorTier} is the lowest tier allowed.`;
+    const protectedPaths = f.pathsTouched.filter((path) => p.floors.some((floor) =>
+      floor.minTier === floorTier && floor.paths.some((prefix) => `/${path}`.includes(`/${prefix}`))));
+    why = protectedPaths.length
+      ? `The agent touched a protected path (${protectedPaths.join(", ")}): ${floorTier} is the lowest tier allowed.`
+      : `The agent touched a protected path earlier in this task, so ${floorTier} is the lowest tier allowed.`;
   }
 
   const switched = !first && tier !== cur.name;
   const toTier = tierOf(p, tier);
   const state: RouterState = {
     tier,
+    floorTier,
     effort,
     callsSinceSwitch: switched ? 0 : s.callsSinceSwitch + (first ? 0 : 1),
     quietCalls: f.firing.length === 0 ? s.quietCalls + 1 : 0,

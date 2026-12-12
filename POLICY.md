@@ -39,13 +39,13 @@ The router watches four things in the session. A signal is *firing* when its cou
 
 A call with no signal firing is a *quiet* call.
 
-## The rules, in the order they are checked
+## The rules
 
 Each rule's name in brackets is the `rule` field in the trace.
 
 1. **First call** (`start-default`, `start-engine`). A task starts on the strong tier. If the engine is sure enough of a different tier (the same bars as rules 4 and 5), it starts there instead.
 
-2. **No more than 6 model switches per task** (`no-switch-max`). After 6 switches the model stays put for the rest of the task.
+2. **No more than 6 model switches per task** (`no-switch-max`). After 6 switches, only the cost ceiling or a floor can move the model.
 
 3. **Step up when the work gets hard** (`step-up-effort`, `step-up-model`, `stay-at-top`). The router moves up if either of these is true:
    - the engine gives the strong tier (a *hard* step) a probability of at least **0.3**, or
@@ -66,7 +66,7 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 4. **Step down only when it is safe and pays** (`low-confidence`, `step-down-mid-fix`, `step-down-not-quiet`, `step-down-no-payback`, `step-down`). The router moves to a cheaper tier only if all of these hold:
    - the engine gives the cheaper tier, counted together with every tier below it, a probability of at least **0.85**. The router moves to the cheapest tier that clears this bar: mechanical 0.9 goes to cheap; mechanical 0.6 plus routine 0.3 goes to middle;
-   - no fix is in progress: no file has been edited since the last clean test run, so the model that starts a fix finishes it;
+   - no fix is in progress. Successful `edit` and `write` calls and recognized shell writes keep the fix in progress until a clean test run.
    - the last **3** calls in a row were quiet;
    - the move pays for itself within **8** calls. A new model can't read the old model's cache, so its first call pays to write the whole conversation again. The router prices that extra cost, and the saving on each later call, before it moves.
 
@@ -76,9 +76,9 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
 
-8. **Cost ceiling: $3.00 per task** (`cost-ceiling`). Once a task's list-price spend reaches $3.00, every later call goes to the cheapest tier the floors allow.
+8. **Cost ceiling: $3.00 per task** (`cost-ceiling`). Once a task's list-price spend reaches $3.00, every later call goes to the cheapest tier the floors allow, even after the switch cap.
 
-9. **Floors for sensitive code** (`floor`). Once the agent has read, edited, listed or searched a file under `payments/`, `auth/`, `billing/` or `crypto/`, or named such a path in a shell command, nothing runs below the **strong** tier for the rest of the task. This rule is checked last, so it overrides every rule above, the engine and the cost ceiling.
+9. **Floors for sensitive code** (`floor`). Once the agent has read, edited, listed or searched a file under `payments/`, `auth/`, `billing/` or `crypto/`, or named such a path in a shell command, the task stays at or above the **strong** tier, including after compaction or resume. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine.
 
 If none of these rules applies, the model stays where it is (`stay`), and its cache stays warm.
 
@@ -118,3 +118,14 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
   - the cache hit rate;
   - the estimated cost of the same tokens on the pinned model.
 - Every decision is one line in the trace file (`traces/`).
+
+## Changes after the held-out run
+
+The held-out results come from the router at tag `policy-0.5.0`. After the run, on 12 December, an independent review of the code found four edge cases. None of them occurred in any held-out trial: there were no compactions, no protected paths, no ceiling hits, and every edit was made with `edit` or `write` (FAILURES.md and `runs/predictions/extract.jsonl`). They are fixed in the code after that tag. No threshold, price or setting in `policy.yaml` changed, so the version stays 0.5.0.
+
+1. **The floor survives compaction and resume.** Before the fix, the floor was worked out again on every call from the paths still visible in the conversation, so a compaction that cut the protected tool calls removed the floor. This is the mechanism behind prediction S1. Router state now keeps the highest floor reached in the task (`src/policy.ts`, `src/types.ts`).
+2. **No stale cache after compaction.** The saved cache ledger is restored once per resumed session, and entries from before the latest compaction are skipped (`src/index.ts`, `src/features.ts`).
+3. **Precedence is floor, then ceiling, then switch cap, then engine.** Before the fix, the $3.00 ceiling was checked after the switch cap, so a task that had used its 6 switches could stay on an expensive tier past the ceiling (`src/policy.ts`, rules 2, 8 and 9 above).
+4. **Shell edits count as a fix in progress.** `notMidFix` used to count only `edit` and `write`. It now also counts recognized shell writes (`sed -i`, redirects into files, `tee`, `git apply`, `patch`, Python writing a file) (`src/features.ts`).
+
+Each fix has regression tests in `test/`. `git diff policy-0.5.0 -- src` shows the exact code changes.

@@ -20,6 +20,17 @@ describe("policy", () => {
     expect(decision.to.tier).toBe("strong");
     expect(decision.rule).toBe("floor");
   });
+  it("keeps the highest floor when protected paths disappear from history", () => {
+    const withFloors = { ...policy, floors: [...policy.floors, { paths: ["internal/"], minTier: "middle" }] };
+    const input = { ...base, policy: withFloors, ledger: new CacheLedger(), advice: advice(cheap.name) };
+    const first = decide({ ...input, state: state({ tier: strong.name }),
+      features: features({ pathsTouched: ["src/payments/charge.py"] }) });
+    expect(first.decision.to.tier).toBe(strong.name);
+    const compacted = decide({ ...input, state: first.state, features: features({ pathsTouched: ["src/internal/a.py"] }) });
+    expect(compacted.decision.floorTier).toBe(strong.name);
+    const resumed = decide({ ...input, state: JSON.parse(JSON.stringify(compacted.state)), features: features() });
+    expect(resumed.decision).toMatchObject({ floorTier: strong.name, rule: "floor", to: { tier: strong.name } });
+  });
   it("ignores low-confidence advice", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: state({ tier: strong.name }),
       features: features(), advice: advice(cheap.name, 0.5) });
@@ -104,6 +115,21 @@ describe("policy", () => {
       features: features(), advice: advice(strong.name) });
     expect(decision.to.tier).toBe(cheap.name);
     expect(decision.rule).toBe("cost-ceiling");
+  });
+  it("moves past the switch cap at the cost ceiling and stays on the cheapest tier", () => {
+    const input = { ...base, ledger: new CacheLedger(), features: features(), advice: advice(strong.name) };
+    const capped = state({ tier: strong.name, spentUsd: policy.costCeilingPerTask, switches: policy.noSwitch.maxSwitchesPerTask });
+    const first = decide({ ...input, state: capped });
+    expect(first.decision).toMatchObject({ rule: "cost-ceiling", switched: true, to: { tier: cheap.name } });
+    const next = decide({ ...input, state: first.state });
+    expect(next.decision).toMatchObject({ rule: "cost-ceiling", switched: false, to: { tier: cheap.name } });
+  });
+  it("routes to the cheapest tier the floor allows at the cost ceiling", () => {
+    const withFloor = { ...policy, floors: [{ paths: ["payments/"], minTier: "middle" }] };
+    const { decision } = decide({ ...base, policy: withFloor, ledger: new CacheLedger(),
+      state: state({ tier: strong.name, spentUsd: policy.costCeilingPerTask }),
+      features: features({ pathsTouched: ["src/payments/charge.py"] }), advice: advice("middle") });
+    expect(decision).toMatchObject({ rule: "cost-ceiling", floorTier: "middle", to: { tier: "middle" } });
   });
   it("every decision has a rule and a reason", () => {
     const { decision } = decide({ ...base, ledger: new CacheLedger(), state: undefined, features: features({ callIndex: 0 }), advice: advice("strong") });

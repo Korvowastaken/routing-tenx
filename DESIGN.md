@@ -20,7 +20,7 @@ That replay overstated the middle tier. It checked Jev's answers one at a time, 
 
 Jev's routine weight shows up mostly right after an edit, which is exactly when the mid-fix rule holds the model. So in 0.5.0 the middle tier comes in on the way up instead. A hard share from 0.3 to under 0.6 moves one tier up; 0.6 or more goes straight to strong. Replayed on those 0.4.0 traces, all three step-ups would have gone to middle. On two of the tasks the hard share later rose to 0.70–0.95, which would have taken the run on to strong, after one effort raise on Terra (which keeps its cache across an effort change).
 
-Engines return advice only. `decide()` in `src/policy.ts` is a pure function of features, advice, router state, prices and the cache ledger. Floors and the cost ceiling are applied after every other rule, so no engine answer can go below a floor. Switching engines (`/route engine jev|rules`, `ROUTE_ENGINE`, or `route_engine` in Harbor) changes nothing in the policy. If the engine throws, the rules engine advises instead, and the trace records it.
+Engines return advice only. `decide()` in `src/policy.ts` is a pure function of features, advice, router state, prices and the cache ledger. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine. Router state retains the highest floor reached in the task. Switching engines (`/route engine jev|rules`, `ROUTE_ENGINE`, or `route_engine` in Harbor) changes nothing in the policy. If the engine throws, the rules engine advises instead, and the trace records it.
 
 ## Two levels of routing
 
@@ -68,7 +68,7 @@ An effort change keeps the cache on the Codex login: 97% of the prefix was read 
 
 ## Compaction
 
-A compaction rewrites the history, so no provider cache matches it afterwards. On Pi's `session_compact` event, the plugin clears the cache ledger (`ledger.clearAll()`) and writes a `compaction` trace record. The next estimate treats every model as cold. That also makes the call after a compaction a cheap moment to move down. Pi's own summary request (`reason: "direct"`) always goes to the pinned model.
+A compaction rewrites the history, so no provider cache matches it afterwards. On Pi's `session_compact` event, the plugin clears the cache ledger and writes a `compaction` trace record. Cache estimates stay cold until an assistant reports fresh usage. The plugin restores the saved ledger once per resume and skips entries that predate the latest compaction. Pi's own summary request (`reason: "direct"`) always goes to the pinned model.
 
 ## Does a model change take effect at the next call?
 

@@ -70,6 +70,9 @@ export default function (pi: ExtensionAPI) {
   let engineName = process.env.ROUTE_ENGINE ?? fileCfg.engine ?? "rules";
   let off = process.env.ROUTE_OFF !== undefined ? process.env.ROUTE_OFF === "1" : fileCfg.off === true;
   let ledger = new CacheLedger();
+  let canRestoreState = true;
+  let coldAfterCompaction = false;
+  let priorCompactionMs: number | undefined;
   let routerUsd = 0; // what the engine's own calls cost (Jev bills per token through OpenRouter)
   // Providers reached through a flat subscription: their tokens are priced for the estimate but not paid per token.
   const subscription = new Set<string>(fileCfg.subscriptionProviders ?? ["openai-codex"]);
@@ -101,6 +104,8 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_e, ctx) => {
     hostCtx = ctx;
+    const compacted = ctx.sessionManager.getBranch().filter((entry) => entry.type === "compaction").at(-1);
+    priorCompactionMs = compacted ? Date.parse(compacted.timestamp) : undefined;
     trace = new TraceWriter(traceDir, ctx.sessionManager.getSessionId());
     trace.write("plugin_loaded", { policyVersion: policy.version, policyPath, engine: engineName, off, pricesChecked: prices.checked });
   });
@@ -114,9 +119,19 @@ export default function (pi: ExtensionAPI) {
     maxTokens: 64_000,
     async route(request, ctx) {
       hostCtx = ctx;
-      if (request.state && Object.keys(ledger.toJSON()).length === 0) {
-        ledger = CacheLedger.fromJSON(request.state.ledger); // resumed session
-        spentUsd = Math.max(spentUsd, request.state.router.spentUsd);
+      if (canRestoreState && (request.state || request.reason !== "direct")) {
+        canRestoreState = false;
+        if (request.state) {
+          if (!coldAfterCompaction && Object.keys(ledger.toJSON()).length === 0) {
+            const saved = Object.entries(request.state.ledger ?? {});
+            const compactedAt = priorCompactionMs;
+            const usable = compactedAt === undefined ? saved
+              : saved.filter(([, entry]) => entry.lastRequestStartMs > compactedAt);
+            ledger = CacheLedger.fromJSON(Object.fromEntries(usable));
+            coldAfterCompaction = compactedAt !== undefined && usable.length === 0;
+          }
+          spentUsd = Math.max(spentUsd, request.state.router.spentUsd);
+        }
       }
 
       // Off switch, and requests outside the agent loop (compaction summaries): pinned model.
@@ -125,7 +140,7 @@ export default function (pi: ExtensionAPI) {
         return { model: find(ctx, policy.pinnedModel), thinkingLevel: request.thinkingLevel, state: request.state };
       }
 
-      const features = extractFeatures(request.messages as unknown as PiMessage[], policy);
+      const features = extractFeatures(request.messages as unknown as PiMessage[], policy, { coldPrefix: coldAfterCompaction });
       const engine = engines[engineName] ?? rulesEngine;
       let advice: Advice;
       try {
@@ -157,6 +172,7 @@ export default function (pi: ExtensionAPI) {
     const full = `${m.provider}/${m.model}`;
     const usage = { input: m.usage.input ?? 0, cacheRead: m.usage.cacheRead ?? 0, cacheWrite: m.usage.cacheWrite ?? 0, output: m.usage.output ?? 0 };
     ledger.record(full, m.timestamp ?? Date.now(), usage);
+    coldAfterCompaction = false;
     const p = pricesFor(full);
     const pp = pinnedPrices();
     const listUsd = p ? actualCost(p, usage) : (m.usage.cost?.total ?? 0);
@@ -169,6 +185,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_compact", async (e) => {
     ledger.clearAll(); // the history was rewritten: no cache matches it now
+    coldAfterCompaction = true;
     trace?.write("compaction", { reason: e.reason, note: "cache ledger cleared" });
   });
 

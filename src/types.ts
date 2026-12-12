@@ -140,6 +140,7 @@ export interface Decision {
 /** Router state carried between calls (stored by Pi on the session branch). */
 export interface RouterState {
   tier: string;
+  floorTier?: string | null; // absent in saved state from before sticky floors
   effort: Effort;
   callsSinceSwitch: number;
   quietCalls: number;

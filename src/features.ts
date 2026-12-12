@@ -25,6 +25,27 @@ const TEST_PASSED = /\b\d+ passed\b/;
 const EDIT_TOOLS = new Set(["edit", "write"]);
 const PATH_TOOLS = new Set(["read", "edit", "write", "ls", "find", "grep"]);
 
+// Keep quotes and escapes intact when splitting pipelines and command lists.
+const SHELL_WORD_LITERAL = /\\.|'[^']*'|"(?:\\.|[^"\\])*"/g;
+const SHELL_COMMAND = /(?:\\.|'[^']*'|"(?:\\.|[^"\\])*"|>&|&>|>\||[^\\'";|&\n])+/g;
+const FILE_REDIRECT = /(?<![<>])>>?\|?[ \t]*(?!\/dev\/null(?:\s|$))[^<>&| \t]/;
+const PYTHON_WRITE = /\bopen\s*\([^,\n]+,\s*(?:mode\s*=\s*)?(['"])(?:[wax][bt+]*|[rbt]*\+[bt]*)\1/;
+
+function bashEdits(command: string): boolean {
+  for (const [part] of command.matchAll(SHELL_COMMAND)) {
+    // Quoted or escaped operators are arguments. Keep placeholders for quoted filenames.
+    const shell = part.replace(SHELL_WORD_LITERAL, (literal) => /^['"]\/dev\/null['"]$/.test(literal) ? "/dev/null" : "''").trim();
+    if (shell.startsWith("#")) continue;
+    if (FILE_REDIRECT.test(shell)) return true;
+    if (/^sed\s/.test(shell) && /\s(?:-[a-z]*i\S*|--in-place(?:=\S*)?)(?:\s|$)/.test(shell)) return true;
+    if (/^tee(?:\s+-\S+)*\s+(?![-<>])\S/.test(shell)) return true;
+    if (/^git\s+apply(?:\s|$)/.test(shell) && !/\s--(?:check|stat|numstat|summary)(?:\s|$)/.test(shell)) return true;
+    if (/^patch(?:\s|$)/.test(shell) && !/\s--(?:dry-run|version|help)(?:\s|$)/.test(shell)) return true;
+    if (/^python(?:\d+(?:\.\d+)?)?\s/.test(shell) && PYTHON_WRITE.test(part)) return true;
+  }
+  return false;
+}
+
 function textOf(content: PiMessage["content"]): string {
   if (typeof content === "string") return content;
   return (content ?? [])
@@ -43,7 +64,7 @@ export function roughTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-export function extractFeatures(messages: PiMessage[], policy: Policy): Features {
+export function extractFeatures(messages: PiMessage[], policy: Policy, { coldPrefix = false } = {}): Features {
   const calls = new Map<string, ToolCallBlock>();
   for (const m of messages) for (const c of toolCalls(m)) calls.set(c.id, c);
 
@@ -83,6 +104,8 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
         testRuns.push(failed);
         if (!failed) { callsWithoutProgress = 0; editsSincePassingTests = 0; } // a clean test run is progress
       }
+      // A compound command can edit after running its tests. Wait for a separate clean run.
+      if (!m.isError && bashEdits(cmd)) editsSincePassingTests++;
     }
     if (m.toolName && EDIT_TOOLS.has(m.toolName) && !m.isError) {
       const p = call?.arguments.path;
@@ -112,7 +135,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
   // Everything after it (tool results, new user text) is new since that request.
   let prefixTokens = 0;
   let lastAssistant = -1;
-  for (let i = messages.length - 1; i >= 0; i--) {
+  for (let i = coldPrefix ? -1 : messages.length - 1; i >= 0; i--) {
     const u = messages[i].usage;
     if (messages[i].role === "assistant" && u) {
       prefixTokens = u.input + u.cacheRead + u.cacheWrite;
@@ -125,10 +148,6 @@ export function extractFeatures(messages: PiMessage[], policy: Policy): Features
     const m = messages[i];
     newTokensEstimate += i === lastAssistant ? (m.usage?.output ?? 0) : roughTokens(textOf(m.content));
   }
-  if (lastAssistant === -1) {
-    prefixTokens = 0; // first call: nothing cached, everything is new
-  }
-
   // Median time of the last 5 calls on the model that answered last, for the latency target.
   const answered = messages.filter((m) => m.role === "assistant" && typeof m.durationMs === "number");
   const lastModel = answered.at(-1) ? `${answered.at(-1)!.provider}/${answered.at(-1)!.model}` : null;

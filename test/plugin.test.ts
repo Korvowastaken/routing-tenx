@@ -2,8 +2,9 @@
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import plugin from "../src/index.ts";
+import { initialState } from "../src/policy.ts";
 import { policy } from "./helpers.ts";
 
 function fakePi() {
@@ -22,7 +23,7 @@ function fakePi() {
   const ctx: any = {
     hasUI: false,
     cwd: process.cwd(),
-    sessionManager: { getSessionId: () => "test" },
+    sessionManager: { getSessionId: () => "test", getBranch: () => [] },
     modelRegistry: {
       find: (provider: string, id: string) => ({ provider, id, reasoning: true }),
       findOfType: () => undefined,
@@ -33,6 +34,68 @@ function fakePi() {
 }
 
 describe("plugin", () => {
+  it("restores a resumed ledger once and ignores it after compaction", async ({ onTestFinished }) => {
+    const dir = mkdtempSync(join(tmpdir(), "route-"));
+    vi.stubEnv("ROUTE_TRACE_DIR", dir);
+    vi.stubEnv("ROUTE_ENGINE", "rules");
+    vi.stubEnv("ROUTE_OFF", "0");
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const pi = fakePi();
+    plugin(pi.api);
+    await pi.emit("session_start", { reason: "resume" });
+
+    const router = initialState(policy);
+    const timestamp = Date.now();
+    const ledger = Object.fromEntries(policy.tiers.map(({ model }) =>
+      [model, { lastRequestStartMs: timestamp, cachedTokens: 10_000 }]));
+    const kept = { role: "assistant", content: "Kept answer.", usage: { input: 10_000, output: 20, cacheRead: 0, cacheWrite: 0 } };
+    const request = { messages: [{ role: "user", content: "Fix it" }, kept], thinkingLevel: "medium",
+      reason: "user", state: { router, ledger } };
+    const resumed = await pi.vm.route(request, pi.ctx);
+    expect(resumed.state.ledger).toEqual(ledger);
+
+    await pi.emit("session_compact", { reason: "threshold" });
+    const messages = [{ role: "user", content: "Summary." }, kept];
+    await pi.vm.route({ ...request, messages, reason: "direct", state: resumed.state }, pi.ctx);
+    const after = await pi.vm.route({ ...request, messages, state: resumed.state }, pi.ctx);
+    expect(after.state.ledger).toEqual({});
+
+    const message = { ...kept, timestamp, provider: after.model.provider, model: after.model.id,
+      usage: { ...kept.usage, input: 50 } };
+    await pi.emit("message_end", { message });
+    await pi.vm.route({ ...request, messages: [...messages, message], state: after.state }, pi.ctx);
+
+    const decisions = readFileSync(join(dir, "route-test.jsonl"), "utf8").trim().split("\n")
+      .map((line) => JSON.parse(line)).filter((line) => line.kind === "decision");
+    expect(decisions[0].estimates.stay.cacheWarm).toBe(true);
+    expect(decisions[1].features).toMatchObject({ prefixTokens: 0, newTokensEstimate: 5 });
+    const { stay, candidates } = decisions[1].estimates;
+    expect([stay, ...candidates].map((estimate) => estimate.cacheWarm)).toEqual([false, false, false]);
+    expect(decisions[2].features.prefixTokens).toBe(50);
+    expect(decisions[2].estimates.stay.cacheWarm).toBe(true);
+  });
+
+  it("stays cold when resuming after compaction with only a pre-compaction ledger", async ({ onTestFinished }) => {
+    const dir = mkdtempSync(join(tmpdir(), "route-"));
+    vi.stubEnv("ROUTE_TRACE_DIR", dir);
+    vi.stubEnv("ROUTE_ENGINE", "rules");
+    vi.stubEnv("ROUTE_OFF", "0");
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    const pi = fakePi();
+    const now = Date.now();
+    pi.ctx.sessionManager.getBranch = () => [{ type: "compaction", timestamp: new Date(now).toISOString() }];
+    plugin(pi.api);
+    await pi.emit("session_start", { reason: "resume" });
+    const ledger = { [policy.tiers[0].model]: { lastRequestStartMs: now - 1_000, cachedTokens: 10_000 } };
+    const messages = [{ role: "user", content: "Summary." }, { role: "assistant", content: "Kept answer.",
+      usage: { input: 10_000, output: 20, cacheRead: 0, cacheWrite: 0 } }];
+    const response = await pi.vm.route({ messages, thinkingLevel: "medium", reason: "user",
+      state: { router: initialState(policy), ledger } }, pi.ctx);
+    expect(response.state.ledger).toEqual({});
+    const decisions = readFileSync(join(dir, "route-test.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+    expect(decisions.find((line) => line.kind === "decision").features.prefixTokens).toBe(0);
+  });
+
   it("routes, records usage, writes traces and a receipt", async () => {
     const dir = mkdtempSync(join(tmpdir(), "route-"));
     process.env.ROUTE_TRACE_DIR = dir;

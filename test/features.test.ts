@@ -40,6 +40,33 @@ describe("run signals", () => {
     msgs.push(...call("bash", { command: "pytest -q" }), result("bash", "c3", "5 passed"));
     expect(extractFeatures(msgs, policy).editsSincePassingTests).toBe(0);
   });
+  it.each([
+    "sed -i 's/old/new/' a.py",
+    "cat > a.py <<'EOF'\nnew contents\nEOF",
+    "printf '%s' new | tee a.py",
+    `python3 -c "open('a.py', 'w').write('new')"`,
+    "git apply changes.diff",
+    "patch -p1 < changes.diff",
+  ])("tracks a bash edit until tests pass: %s", (command) => {
+    n = 0;
+    const edited = [...call("bash", { command }), result("bash", "c0", "ok")];
+    expect(extractFeatures(edited, policy).editsSincePassingTests).toBe(1);
+    const tested = [...edited, ...call("bash", { command: "pytest" }), result("bash", "c1", "5 passed")];
+    expect(extractFeatures(tested, policy).editsSincePassingTests).toBe(0);
+  });
+  it.each([
+    "grep -n 'sed -i > file | tee file' a.py",
+    "cat a.py",
+    "sed 's/old/new/' a.py",
+    `python -c "open('a.py', 'r').read()"`,
+    "git apply --check changes.diff",
+    "patch --dry-run -p1 < changes.diff",
+    "cat a.py 2>&1",
+  ])("does not treat read-only bash as an edit: %s", (command) => {
+    n = 0;
+    const messages = [...call("bash", { command }), result("bash", "c0", "ok")];
+    expect(extractFeatures(messages, policy).editsSincePassingTests).toBe(0);
+  });
   it("keeps the last step and its result for the engine", () => {
     n = 0;
     const msgs: PiMessage[] = [{ role: "user", content: "Fix it" }];
