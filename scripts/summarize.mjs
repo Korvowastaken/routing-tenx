@@ -192,7 +192,9 @@ for (const c of CONFIGS) {
   for (const id of ids) {
     const mine = trials.filter((t) => t.config === c && t.task === id).sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
     const ok = mine.filter((t) => !t.voided && (!t.error || t.error === "AgentTimeoutError") && t.reward !== null);
-    const pick = ok.at(-1) ?? mine.filter((t) => !t.voided).at(-1);
+    // One scored trial per slot. More than one qualifying trial would need a recorded reason to pick one.
+    if (ok.length > 1) throw new Error(`${c} ${id}: ${ok.length} qualifying trials; void the extra ones (jobs/void-<reason>-...) with a reason before summarizing`);
+    const pick = ok[0] ?? mine.filter((t) => !t.voided).at(-1);
     if (pick) chosen[c][id] = pick;
     for (const t of mine) if (t !== pick) reruns.push(t);
   }

@@ -117,7 +117,8 @@ if (LOOKUP) {
 const eligible = attempts.filter((a) => a.eligible);
 // PREDICTIONS.md: a prediction scores 0 only if every slot it reads (each held-out task × configuration)
 // has at least one eligible attempt.
-const TASKS = [...new Set(attempts.map((a) => a.task))];
+// Expected tasks come from HELDOUT.md, so a task with no attempt at all shows up as a missing slot.
+const TASKS = [...new Set(readFileSync("HELDOUT.md", "utf8").match(/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-[0-9]+(_[a-z]+)?/g) ?? [])];
 const missingSlots = (cfg) => TASKS.filter((t) => !eligible.some((a) => a.config === cfg && a.task === t));
 const slot = (cfg) => missingSlots(cfg).length === 0;
 const bestRows = extract.filter((r) => r.config === "Best");
@@ -133,6 +134,7 @@ else s1 = { outcome: 0, why: `no compaction in any of ${bestRows.length} eligibl
 let s2;
 if (!slot("Best")) s2 = { outcome: "unscorable", why: `Best slots with no eligible attempt: ${missingSlots("Best").join(", ")}` };
 else if (bestRows.some((r) => !r.routeTrace)) s2 = { outcome: "unscorable", why: "a Best attempt lacks its route trace" };
+else if (bestRows.some((r) => !r.policyPaths?.length)) s2 = { outcome: "unscorable", why: "a Best session has no plugin_loaded record" };
 else if (bestRows.some((r) => r.policyPaths.some((p) => p !== SHIPPED))) s2 = { outcome: "needs manual check", why: "a non-shipped policy was loaded" };
 else s2 = { outcome: 0, why: `all ${bestRows.length} eligible Best sessions load only ${SHIPPED}` };
 

@@ -84,14 +84,18 @@ for (const c of CONFIGS) for (const [t, want] of Object.entries(got[c].perTask))
 const P = { S1: 0.02, S2: 0.01, S3: 0.05 };
 const ex = lines(join(ROOT, "runs/predictions/extract.jsonl")).map((l) => JSON.parse(l));
 const best = ex.filter((r) => r.config === "Best");
-const s1 = best.every((r) => r.routeTrace && r.sessionCompactions + r.routeCompactions === 0) ? 0 : null;
-const s2 = best.every((r) => r.routeTrace && r.policyPaths.every((p) => p === "/installed-agent/routed-harness/policy.yaml")) ? 0 : null;
+// Every held-out task must have an eligible Best session (and B for S3); an empty extract proves nothing.
+const HELD = [...new Set(readFileSync(join(ROOT, "HELDOUT.md"), "utf8").match(/[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+-[0-9]+(_[a-z]+)?/g) ?? [])];
+const covered = (cfg) => HELD.every((t) => ex.some((r) => r.config === cfg && r.task === t));
+check("every held-out task has an eligible A, B and Best session in the prediction extract", ["A", "B", "Best"].every(covered) ? "yes" : "no", "yes");
+const s1 = covered("Best") && best.every((r) => r.routeTrace && r.sessionCompactions + r.routeCompactions === 0) ? 0 : null;
+const s2 = covered("Best") && best.every((r) => r.routeTrace && r.policyPaths?.length > 0 && r.policyPaths.every((p) => p === "/installed-agent/routed-harness/policy.yaml")) ? 0 : null;
 const look = lines(join(ROOT, "runs/predictions/s3-lookups.jsonl")).map((l) => JSON.parse(l));
 // S3: join every candidate's generation id to its saved provider record.
 const byId = new Map(look.map((r) => [r.id, r]));
 const cands = ex.flatMap((r) => r.s3CandidateIds ?? []);
 const recs = cands.map((id) => (id ? byId.get(id) : undefined));
-const s3 = recs.some((r) => r && !r.error && r.native_tokens_cached > 0) ? 1 : recs.every((r) => r && !r.error && r.native_tokens_cached === 0) ? 0 : null;
+const s3 = !covered("B") || !covered("Best") ? null : recs.some((r) => r && !r.error && r.native_tokens_cached > 0) ? 1 : recs.every((r) => r && !r.error && r.native_tokens_cached === 0) ? 0 : null;
 check("every S3 candidate has a provider record with the same generation id", recs.filter(Boolean).length + " of " + cands.length, cands.length + " of " + cands.length);
 const outcomes = { S1: s1, S2: s2, S3: s3 };
 const scored = Object.entries(outcomes).filter(([, o]) => o !== null);
