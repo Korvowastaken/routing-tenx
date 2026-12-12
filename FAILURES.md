@@ -54,7 +54,7 @@ Brier = (0.0004 + 0.0001 + 0.0025) / 3 = **0.0010**.
 1. **The index was rebuilt after the runs.** PREDICTIONS.md said I would commit `runs/heldout-index.json` on 11 December, before the first held-out run, and write each job into it before launching it. I didn't.
    - The index was rebuilt on 12 December from Harbor's job folders, once all runs had finished.
    - It lists every held-out job Harbor created: setup failures, reruns and voided trials included.
-   - Nothing could have been left out on purpose, because the scorer reads every `held-*` and `void-*-held-*` folder in `jobs/`.
+   - The scorer reads every `held-*` and `void-*-held-*` folder present in `jobs/` when it runs.
    - What is lost is the guarantee that the list was fixed before any result was known. A reader has to trust that `jobs/` was not pruned. It wasn't: no job folder was deleted, and the run scripts never delete one.
 2. **The runs used a newer plugin than the one predicted on.** The predictions are for the plugin "at the `interim` tag", with policy 0.3.0. The held-out runs used policy 0.5.0 (tag `policy-0.5.0`), which:
    - adds a middle tier (GPT-6.1 Terra);
@@ -82,16 +82,23 @@ An **oracle run** applies the maintainers' own fix (`solution/solve.sh`) and run
 - **What it means:** the reference fix fails here with the same errors, so I treat the task as not passable in this setup. It is scored as a fail for all three configurations, which is what Harbor reports. CLAIMS.md and MEMO.md also state results over the 4 passable tasks.
 - **Not counted as a model failure:** this one isn't a lesson about routing.
 
-### hermes-webui-330: the hidden tests check a name the task never gives (A, B and Best all failed)
+### hermes-webui-330: two requirements, each configuration missed a different part (A, B and Best all failed)
 
-- **Task text:** about 500 characters. Hosting providers "can preconfigure" an instance, and onboarding "should not force an extra settings write when chat is already ready"; a key entered during onboarding should work without a restart.
-- **Hidden tests:** 13 references to the environment variable `HERMES_WEBUI_SKIP_ONBOARDING`, which the task text never names.
-  - **A** (5 of 8) and **Best** (4 of 8) failed the three `TestSkipOnboardingEnvVar` tests. Neither could know the variable's name.
-  - **Best** also failed `test_api_key_set_in_os_environ_after_apply`, the "usable immediately" half.
-  - **B** (6 of 8) failed that same API-key test, and broke one test that passed before its change (`test_skip_env_unset_leaves_default_false`).
-- **Lookups:** B tried three times to reach GitHub for the upstream code (`api.github.com`, `pip download`). The code-host block refused all three (RESULTS.md, "Code-host fetches"). Overlap with the merged fix: A 0/8, B 2/8, Best 0/8.
-- **Root cause:** the deciding detail (the variable's exact name) isn't in the task, and none of the models recalled it. This is the same pattern as the practice runs (KNOWN_GAPS.md, "Lookups and recall"). Hidden tests often check one literal that the task text leaves out.
-- **Routing lesson:** none that routing could fix. The strong model failed it too. Best routed 11 of 15 calls to the middle tier and delegated twice. Its cost ($0.20 at list price, against A's $0.25) wasn't the reason it failed.
+- **Task text:** about 500 characters. Hosting providers "can preconfigure" an instance, and onboarding "should not force an extra settings write when chat is already ready"; a key entered during onboarding should be usable "immediately instead of requiring a restart".
+- **Hidden tests:** 13 references to the environment variable `HERMES_WEBUI_SKIP_ONBOARDING`, which the task text never names. They also test that an onboarding key reaches `os.environ` at once.
+
+  | | Tests passed | Skip-onboarding tests (the unnamed variable) | Key usable at once (`test_api_key_set_in_os_environ_after_apply`) | Other |
+  |---|---|---|---|---|
+  | A | 5 of 8 | failed all 3 | passed | – |
+  | B | 6 of 8 | passed all 3 | failed | broke `test_skip_env_unset_leaves_default_false`, which passed before its change |
+  | Best | 4 of 8 | failed all 3 | failed | – |
+
+- **Where the variable name came from:**
+  - B guessed the exact name in its own reasoning ("They might set `HERMES_WEBUI_SKIP_ONBOARDING=1` or similar") and built it. This is recall or a lucky guess; its three attempts to reach GitHub were all refused by the block (RESULTS.md, "Code-host fetches").
+  - Best was handed the same name by its DeepSeek sub-agent ("Provide an explicit skip override — e.g. `HERMES_WEBUI_SKIP_ONBOARDING`") and didn't implement it.
+  - A never mentioned it. (`runs/*/nesquena__hermes-webui-330_interface/pi-session.jsonl`)
+- **What failed, by configuration:** A built the key behaviour but not the unnamed switch. B built the switch but not the key behaviour, and broke a default. Best built neither. The pilot can't say why Best dropped its sub-agent's suggestion.
+- **Routing lesson:** the deciding literal was available to Best (its own sub-agent named it), so this is not a case of the cheap tier missing information. Best routed 11 of 15 calls to the middle tier and delegated twice; whether Sol would have taken up the suggestion is untested.
 
 ### pyinfra-1679: half the fix (A and Best 12 of 13), and a search that never ended (B)
 
@@ -123,13 +130,13 @@ An **oracle run** applies the maintainers' own fix (`solution/solve.sh`) and run
 
 The held-out run began on 11 December at 15:20 UTC and ended on 12 December at 10:58 UTC.
 
-**Unchanged throughout:** the models, the policy (`policy.yaml`), the router code (`src/`), the prices and the grading. `git diff policy-0.5.0..c8722a2 -- src policy.yaml prices.yaml test package.json` is empty; `c8722a2` is the commit that added the held-out results. The router code changed after that, to fix four edge cases found in review (POLICY.md, "Changes after the held-out run"); the evaluated router is the one at tag `policy-0.5.0`.
+**Unchanged throughout:** the models, the policy (`policy.yaml`), the router code (`src/`), the prices and the grading. The router code, policy and prices last changed in `4d53331` (10 December), before the held-out ids were published; `git diff 4d53331..c8722a2 -- src policy.yaml prices.yaml test package.json` is empty, and `c8722a2` is the commit that added the held-out results. (The tag `policy-0.5.0` sits on `b481209`, two seconds after `HELDOUT.md` was committed; that commit only changed how the scripts read task ids.) The router code changed after that, to fix four edge cases found in review (POLICY.md, "Changes after the held-out run"); the evaluated router is the one at `4d53331`, which tag `policy-0.5.0` contains unchanged.
 
 **What changed:** the run scripts and the Harbor adapter, which install Pi, block code hosts and time the setup. Each change below applies to A, B and Best alike.
 
 | # | What broke | How it showed | What I changed | Did it touch a scored result? |
 |---|---|---|---|---|
-| 1 | GitHub downloads broke or crawled (about 13 KB/s on 12 December, while nodejs.org gave about 5 MB/s). Pi's installer clones `nvm` from GitHub. | 8 attempts failed before Pi started: 4 `AgentSetupTimeoutError`, 3 `NonZeroAgentExitCodeError` in the install step, and 1 `EnvironmentStartTimeoutError` while the image build fetched `uv` from GitHub. The index excludes 4 more attempts that never started Pi: 3 that were stopped by hand during setup on 11 December, when I restarted the run as a detached process and when I paused it overnight (they have no result file), and the voided B fusesoc trial in row 2. | Retry the install (4f6ca86, then 63ae6b7). Setup limit ×3 (90aea98). Image-build limit ×4 (d02ac34). Install Node 22 from nodejs.org, with `nvm` from GitHub as the fallback (420afba). | No. These attempts never reached a model, so they have no result. Each was rerun, and the rerun is the scored trial. They are listed in RESULTS.md under "Reruns" and excluded in `runs/heldout-index.json`. |
+| 1 | GitHub downloads broke or crawled (about 13 KB/s on 12 December, while nodejs.org gave about 5 MB/s). Pi's installer clones `nvm` from GitHub. | 8 attempts failed before Pi started: 4 `AgentSetupTimeoutError`, 3 `NonZeroAgentExitCodeError` in the install step, and 1 `EnvironmentStartTimeoutError` while the image build fetched `uv` from GitHub. The index excludes 4 more attempts that never started Pi: 3 that were stopped by hand during setup on 11 December, when I restarted the run as a detached process and when I paused it overnight (they have no result file), and the voided B fusesoc trial in row 2. | Retry the install (4f6ca86, then 63ae6b7). Setup limit ×3 (90aea98). Image-build limit ×4 (d02ac34). Install Node 22 from nodejs.org, with `nvm` from GitHub as the fallback (420afba). | No. These attempts never reached a model, so they have no result. Each was rerun, and the rerun is the scored trial. (They have no model session and no scored reward; 3 of them also have no result file.) They are listed in RESULTS.md under "Reruns" and excluded in `runs/heldout-index.json`. |
 | 2 | **The code-host block stayed on while the hidden tests ran.** fusesoc's existing test `test_export` downloads a core from github.com. | A's fusesoc trial passed its target test and every other test but `test_export`, which failed with "Connection refused" to github.com. No configuration could pass fusesoc this way. | The adapter now lifts the block once the agent finishes, before the verifier runs (4bc9dd9). | Yes, and I reran fusesoc. The two trials graded with the block (A: passed the target test, failed `test_export`; B: cancelled mid-setup) are kept in `jobs/void-blockedgrading-*` and in the index, and A and B were rerun with the fix. Best's fusesoc trial was the first to run with it. I checked every other held-out test log: no other task's tests touch a blocked host. The rerun isn't a re-roll of a fail: the old grade was wrong for every configuration, whatever the model wrote. |
 | 3 | The run script treated an agent timeout like an infrastructure error, so its second pass would have rerun B's pyinfra trial. | Found when B's pyinfra trial timed out. | A timeout now counts as a finished fail. It is never rerun, and RESULTS.md shows it as "fail (agent timeout)" (15ca785). | It stopped a re-roll. B's pyinfra result is its first and only scored timeout. |
 | 4 | **The code-host block can be bypassed.** It rewrites `/etc/hosts`, and Docker Desktop gives containers an HTTP proxy (192.168.65.7:3128). | On ytmusicapi, B found the proxy itself (`proxy 3128 open`) and cloned the upstream repo through it. Its session shows the upstream code in a tool result (`runs/B/sigma67__ytmusicapi-909_interface/pi-session.jsonl`), and its fix matched the merged patch on 20 of 20 lines (RESULTS.md overlap table). This is a confirmed retrieval, not recall. | Nothing during the run: changing the block mid-run would have treated B differently from the trials before it. It is disclosed in KNOWN_GAPS.md. | No pass count changed: B still failed, and so does the reference fix on that task here. B's cost, time and overlap figures for ytmusicapi come from a contaminated run. No other trial used the proxy: `192.168.65` appears in no other session file. |
