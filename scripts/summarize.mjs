@@ -189,7 +189,9 @@ if (args.copy) {
     if (t.sessFile) cpSync(t.sessFile, join(dest, "pi-session.jsonl"));
     for (const f of t.routeFiles) cpSync(f, join(dest, basename(f).endsWith(".receipt.md") ? "receipt.md" : "route-trace.jsonl"));
     for (const f of readdirSync(dest)) {
-      if (SECRET.test(readFileSync(join(dest, f), "utf8"))) throw new Error(`possible secret in ${join(dest, f)}: stopping before anything is committed`);
+      // thinkingSignature is an encrypted reasoning blob; random text in it can look like a key.
+      const text = readFileSync(join(dest, f), "utf8").replace(/"(thinkingSignature|encrypted_content)"\s*:\s*"(?:[^"\\]|\\.)*"/g, "");
+      if (SECRET.test(text)) throw new Error(`possible secret in ${join(dest, f)}: stopping before anything is committed`);
     }
     copied.push(dest);
     if (c === "Best") {
