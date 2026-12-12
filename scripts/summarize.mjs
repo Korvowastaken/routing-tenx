@@ -10,9 +10,9 @@
 // several trials of one configuration, the latest finished one without an infrastructure error
 // counts; the others are listed under "Reruns".
 //
-// Costs: each call's cost as Pi recorded it. For OpenRouter that is the amount OpenRouter billed
-// (totalFromProvider); for the Codex login it is Pi's list price times the reported tokens.
-// "Paid" counts $0 for providers reached on a flat subscription (openai-codex).
+// Costs: "list" prices every token at prices.yaml (frozen 2026-12-07); a model not on that sheet (Jev)
+// uses the cost Pi recorded. "Paid" is the provider meter: for OpenRouter the amount it billed
+// (totalFromProvider), and $0 for providers reached on a flat subscription (openai-codex).
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -70,6 +70,9 @@ function referenceLines(id) {
 }
 const CODE_HOST =/\b(github\.com|githubusercontent\.com|gitlab\.com|bitbucket\.org|pypi\.org|pythonhosted\.org|huggingface\.co|sourcegraph\.com|codeberg\.org|swe-rebench)\b|\bpip3? download\b|\bgit (clone|fetch|pull|ls-remote) +\S*:\/\//i;
 
+// A command that sets a proxy can reach hosts the /etc/hosts block points at 0.0.0.0.
+const PROXY = /\bhttps?_proxy=|\bALL_PROXY=|--proxy\b/i;
+
 function configOf(r) {
   const a = r.config.agent;
   const k = a.kwargs ?? {};
@@ -83,18 +86,35 @@ function zero() {
   return { calls: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0,
     list: { cached: 0, uncached: 0, output: 0, total: 0 }, paid: { cached: 0, uncached: 0, output: 0, total: 0 } };
 }
-function add(t, provider, u) {
+// List: every token priced at the frozen rate sheet (prices.yaml, checked 2026-12-07), with its
+// long-prompt price steps. A model missing from the sheet (Jev) falls back to the cost Pi recorded,
+// which for OpenRouter is the metered amount. Paid: what was actually charged, by provider meter.
+const PRICES = parse(readFileSync(join(ROOT, "prices.yaml"), "utf8")).models;
+export const listPriced = new Set(); // models priced from the sheet, for the RESULTS note
+export const meteredOnly = new Set(); // models with no sheet price
+function listParts(model, u) {
+  const p = PRICES[String(model ?? "").split("/").pop()];
+  if (!p) return null;
+  const prompt = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
+  const step = (p.above ?? []).filter((s) => prompt > s.tokens).reduce((m, s) => Math.max(m, s.multiplier), 1);
+  const r = (x) => (x * step) / 1e6;
+  return { cached: (u.cacheRead ?? 0) * r(p.cacheRead), uncached: (u.input ?? 0) * r(p.input) + (u.cacheWrite ?? 0) * r(p.cacheWrite), output: (u.output ?? 0) * r(p.output) };
+}
+function add(t, provider, u, model) {
   const c = u.cost ?? {};
   t.input += u.input ?? 0; t.cacheRead += u.cacheRead ?? 0; t.cacheWrite += u.cacheWrite ?? 0; t.output += u.output ?? 0;
-  const parts = { cached: c.cacheRead ?? 0, uncached: (c.input ?? 0) + (c.cacheWrite ?? 0), output: c.output ?? 0 };
-  const sum = parts.cached + parts.uncached + parts.output;
+  // Paid: the provider's meter. OpenRouter reports what it billed (totalFromProvider); Pi's parts are
+  // from its own catalog, so they are scaled to the billed total. Subscriptions pay $0 per token.
+  const metered = { cached: c.cacheRead ?? 0, uncached: (c.input ?? 0) + (c.cacheWrite ?? 0), output: c.output ?? 0 };
+  const sum = metered.cached + metered.uncached + metered.output;
   const total = c.total ?? sum;
-  // OpenRouter reports what it billed (totalFromProvider); Pi prices the parts from its own catalog.
-  // The two differ call by call, so the parts are scaled to the billed total.
-  if (c.totalFromProvider && sum > 0) for (const k of Object.keys(parts)) parts[k] *= total / sum;
+  if (c.totalFromProvider && sum > 0) for (const k of Object.keys(metered)) metered[k] *= total / sum;
   const paidShare = SUBSCRIPTION.has(provider) ? 0 : 1;
-  for (const k of ["cached", "uncached", "output"]) { t.list[k] += parts[k]; t.paid[k] += parts[k] * paidShare; }
-  t.list.total += total; t.paid.total += total * paidShare;
+  const list = listParts(model, u);
+  (list ? listPriced : meteredOnly).add(String(model));
+  const L = list ?? metered;
+  for (const k of ["cached", "uncached", "output"]) { t.list[k] += L[k]; t.paid[k] += metered[k] * paidShare; }
+  t.list.total += L.cached + L.uncached + L.output; t.paid.total += total * paidShare;
 }
 
 /** Everything one trial folder says, read from its own files. */
@@ -114,7 +134,7 @@ function readTrial(dir) {
     if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) {
       const m = e.message;
       agent.calls++;
-      add(agent, m.provider, m.usage);
+      add(agent, m.provider, m.usage, m.model);
       if (m.durationMs) latencies.push(m.durationMs / 1000);
       const id = `${m.provider}/${m.model}`;
       if (prev && id !== prev) switches++;
@@ -124,14 +144,14 @@ function readTrial(dir) {
         if (c.type !== "toolCall") continue;
         const a = c.arguments ?? {};
         const cmd = c.name === "bash" ? String(a.command ?? "") : "";
-        if (CODE_HOST.test(cmd)) lookups.push({ model: m.model, command: cmd.slice(0, 300) });
+        if (CODE_HOST.test(cmd)) lookups.push({ model: m.model, command: cmd.slice(0, 300), proxied: PROXY.test(cmd) });
         // Everything the agent wrote into files: edit replacements, whole-file writes, shell commands.
         const text = c.name === "edit" ? (a.edits ?? [a]).map((x) => x.newText ?? "").join("\n") : c.name === "write" ? String(a.content ?? "") : cmd;
         if (text) written.push({ model: m.model, text: squash(text) });
       }
     } else if (e.type === "usage" && e.usage) {
       extra.calls++;
-      add(extra, e.provider, e.usage);
+      add(extra, e.provider, e.usage, e.model);
     }
   }
   const reward = r.verifier_result?.rewards?.reward ?? null;
@@ -156,10 +176,12 @@ function readTrial(dir) {
 
 // Collect trials from job folders whose name starts with the prefix.
 const trials = [];
-for (const job of readdirSync(jobsDir).filter((j) => j.startsWith(prefix))) {
+// Voided trials (jobs/void-<reason>-<prefix>...) are read for the all-attempt spend, never counted.
+const VOID = /^void-[a-z]+-/;
+for (const job of readdirSync(jobsDir).filter((j) => j.replace(VOID, "").startsWith(prefix))) {
   const jd = join(jobsDir, job);
   for (const t of readdirSync(jd, { withFileTypes: true }).filter((d) => d.isDirectory())) {
-    if (existsSync(join(jd, t.name, "result.json"))) trials.push({ job, ...readTrial(join(jd, t.name)) });
+    if (existsSync(join(jd, t.name, "result.json"))) trials.push({ job, voided: VOID.test(job), ...readTrial(join(jd, t.name)) });
   }
 }
 const CONFIGS = ["A", "B", "Best"];
@@ -169,8 +191,8 @@ for (const c of CONFIGS) {
   chosen[c] = {};
   for (const id of ids) {
     const mine = trials.filter((t) => t.config === c && t.task === id).sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
-    const ok = mine.filter((t) => (!t.error || t.error === "AgentTimeoutError") && t.reward !== null);
-    const pick = ok.at(-1) ?? mine.at(-1);
+    const ok = mine.filter((t) => !t.voided && (!t.error || t.error === "AgentTimeoutError") && t.reward !== null);
+    const pick = ok.at(-1) ?? mine.filter((t) => !t.voided).at(-1);
     if (pick) chosen[c][id] = pick;
     for (const t of mine) if (t !== pick) reruns.push(t);
   }
@@ -238,22 +260,36 @@ function figures(c) {
     medianTotal: median(ts.map((t) => t.totalSec).filter((x) => x !== null)),
     switches: ts.reduce((a, t) => a + t.switches, 0), effortChanges: ts.reduce((a, t) => a + t.effortChanges, 0),
     calls: tot.calls, extraUsd: ts.reduce((a, t) => a + t.extra.list.total, 0),
+    // Passes among the tasks the maintainers' own fix passes here (runs/oracle/<task>/reward.txt).
+    passable: oracleOk.length ? ts.filter((t) => oracleOk.includes(t.task)).length : null,
+    passedPassable: ts.filter((t) => t.passed && oracleOk.includes(t.task)).length,
+    // Every attempt on the held-out ids, reruns included, so setup failures and voided trials show.
+    attempts: trials.filter((t) => t.config === c && ids.includes(t.task)).length,
+    allPaid: trials.filter((t) => t.config === c && ids.includes(t.task)).reduce((a, t) => a + t.agent.paid.total + t.extra.paid.total, 0),
+    allList: trials.filter((t) => t.config === c && ids.includes(t.task)).reduce((a, t) => a + t.agent.list.total + t.extra.list.total, 0),
+    proxiedTasks: ts.filter((t) => t.lookups.some((l) => l.proxied)).map((t) => t.task),
     lookupTasks: ts.filter((t) => t.lookups.length).length,
   };
 }
+const oracleOk = ids.filter((id) => {
+  const f = join(DEST, "runs", "oracle", id, "reward.txt");
+  return existsSync(f) && readFileSync(f, "utf8").trim() === "1";
+});
 const F = Object.fromEntries(CONFIGS.map((c) => [c, figures(c)]));
 
 const out = [];
 out.push(`# Results`, ``,
   `Generated by \`node scripts/summarize.mjs${process.argv.slice(2).length ? " " + process.argv.slice(2).join(" ") : ""}\` from the Harbor job folders. Every figure below follows from the files in \`runs/\` (and \`traces/\` for Best).`, ``,
   `- **A**: Pi pinned to ${policy.pinnedModel}, default effort. **B**: Pi pinned to ${cheapModel}. **Best**: Pi with the plugin (router/auto), policy ${policy.version}.`,
-  `- **Paid** counts $0 for ${[...SUBSCRIPTION].join(", ")} (flat subscription) and the per-token price for everything else, including the router's own Jev calls and delegate sub-agents. **List** prices every token at the provider's list price; it is an estimate, not money spent.`,
+  `- **Paid** is what the providers' meters charged: $0 per token for ${[...SUBSCRIPTION].join(", ")} (flat subscription), and OpenRouter's billed amount for DeepSeek, the router's Jev calls and delegate sub-agents.`,
+  `- **List** prices every token at one frozen rate sheet, \`prices.yaml\` (checked 2026-12-07, with its long-prompt price steps): ${[...listPriced].map((m) => m.replace(/.*\//, "")).sort().join(", ")}. ${meteredOnly.size ? `Not on the sheet, so priced at the metered amount: ${[...meteredOnly].map((m) => m.replace(/.*\//, "")).sort().join(", ")}. ` : ""}It is an estimate, not money spent.`,
   `- Cost per passed task = all spend on the held-out ids divided by the tasks passed, so failed attempts count against it.`,
   `- Wall-clock: "agent run" is Pi alone; "whole trial" is Harbor's start to finish. The first configuration run on a task builds its Docker image (often 10–20 min), so compare configurations on the agent-run time.`, ``);
 out.push(`## Summary (${ids.length} task ids)`, ``,
   `| Figure | A | B | Best |`, `|---|---|---|---|`);
 const row = (label, f) => out.push(`| ${label} | ${CONFIGS.map((c) => f(F[c])).join(" | ")} |`);
 row("Tasks passed", (f) => `${f.passed} / ${ids.length}${f.missing.length ? ` (${f.missing.length} not run)` : ""}`);
+if (oracleOk.length) row(`Tasks passed among the ${oracleOk.length} the maintainers' fix passes here (runs/oracle/)`, (f) => `${f.passedPassable} / ${oracleOk.length}`);
 // With no passes there is no cost per pass; say so and show what was spent instead of a bare "n/a".
 const perPass = (f, x, spent) => (f.passed ? usd(x) : `none passed (${usd(spent)} spent)`);
 const part = (f, x) => (f.passed ? usd(x) : "–");
@@ -264,6 +300,7 @@ row("… output, paid", (f) => part(f, f.split.output));
 row("Cost per passed task, list-price estimate", (f) => perPass(f, f.perPassedList, f.list.total));
 row("… cached / uncached / output, list", (f) => (f.passed ? `${usd(f.splitList.cached)} / ${usd(f.splitList.uncached)} / ${usd(f.splitList.output)}` : "–"));
 row("Total spend, paid / list", (f) => `${usd(f.paid.total)} / ${usd(f.list.total)}`);
+row("Spend on every attempt, reruns and setup failures included, paid / list", (f) => `${usd(f.allPaid)} / ${usd(f.allList)} (${f.attempts} attempts)`);
 row("Cache hit rate (cache reads ÷ prompt tokens)", (f) => pct(f.cacheHit));
 row("Median latency per LLM call", (f) => (f.medianLatency === null ? "n/a" : `${f.medianLatency.toFixed(1)} s`));
 const mins = (x) => (x === null ? "n/a" : `${(x / 60).toFixed(1)} min`);
@@ -274,10 +311,11 @@ row("Effort-only changes (all tasks)", (f) => String(f.effortChanges));
 row("Agent LLM calls (all tasks)", (f) => String(f.calls));
 row("Router and sub-agent calls, list", (f) => usd(f.extraUsd));
 row("Tasks where the agent tried to fetch from a code host or package index", (f) => String(f.lookupTasks));
+row("Tasks where the agent got past the block through a proxy", (f) => (f.proxiedTasks.length ? `⚠ ${f.proxiedTasks.length}: ${f.proxiedTasks.join(", ")}` : "0"));
 out.push(``);
 
 out.push(`## Per task`, ``, `| Task | A | B | Best |`, `|---|---|---|---|`);
-const cell = (t) => !t ? "not run" : `${t.error === "AgentTimeoutError" ? "fail (agent timeout)" : t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}${t.lookups.length ? `, ⚠ ${t.lookups.length} code-host fetch${t.lookups.length > 1 ? "es" : ""}` : ""}`;
+const cell = (t) => !t ? "not run" : `${t.error === "AgentTimeoutError" ? "fail (agent timeout)" : t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}${t.lookups.length ? `, ⚠ ${t.lookups.length} code-host fetch${t.lookups.length > 1 ? "es" : ""}` : ""}${t.lookups.some((l) => l.proxied) ? ", ⚠ reached the upstream code through a proxy" : ""}`;
 for (const id of ids) out.push(`| ${id} | ${CONFIGS.map((c) => cell(chosen[c][id])).join(" | ")} |`);
 out.push(``);
 
@@ -302,15 +340,47 @@ if (tasksDir) {
   }
   out.push(``);
 }
+
+// Switch economics: each Best decision priced its options before the call; the next usage record is
+// what that call reported. Both sides use prices.yaml (the router's own list prices).
+const switchRows = [];
+const ratios = [];
+for (const id of ids) {
+  const t = chosen.Best[id];
+  const trace = t?.routeFiles.find((f) => f.endsWith(".jsonl"));
+  if (!trace) continue;
+  const raw = readJsonl(trace);
+  raw.forEach((d, i) => {
+    if (d.kind !== "decision" || !d.estimates) return;
+    const next = raw.slice(i + 1).find((x) => x.kind === "decision" || (x.kind === "usage" && !x.delegate));
+    if (next?.kind !== "usage") return;
+    const est = d.switched ? d.estimates.candidates?.find((c) => c.tier === d.to.tier) : d.estimates.stay;
+    if (!est?.usd) return;
+    ratios.push(next.listUsd / est.usd);
+    if (d.switched) switchRows.push({ id, d, est, next });
+  });
+}
+if (switchRows.length) {
+  const sorted = [...ratios].sort((a, b) => a - b);
+  const q = (p) => sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))].toFixed(2);
+  out.push(`## Switch economics: priced before, reported after`, ``,
+    `Before every call the router prices its options for that one call: staying on the current model (warm cache) and each tier it could move to (cold cache: the prefix is written again). The table shows every held-out model switch, with the estimate it acted on and what the call then reported, both at \`prices.yaml\` rates. "Stay" is the estimate for the option not taken, so it was never observed.`, ``,
+    `Across all ${ratios.length} Best calls with an estimate, reported ÷ estimated cost had a median of ${q(0.5)} (10th–90th percentile ${q(0.1)}–${q(0.9)}).`, ``,
+    `| Task | Call | Move | Rule and reason | Est. stay | Est. switch | Reported | Cache read on the new model |`, `|---|---|---|---|---|---|---|---|`);
+  for (const { id, d, est, next } of switchRows) {
+    out.push(`| ${id} | ${d.callIndex} | ${d.from?.tier ?? "–"} → ${d.to.tier} | ${d.rule}: ${String(d.why).replace(/\|/g, "/")} | ${usd(d.estimates.stay?.usd)} | ${usd(est.usd)} | ${usd(next.listUsd)} | ${next.usage?.cacheRead ?? 0} of ${(next.usage?.input ?? 0) + (next.usage?.cacheRead ?? 0) + (next.usage?.cacheWrite ?? 0)} tokens |`);
+  }
+  out.push(``);
+}
 const fetched = CONFIGS.flatMap((c) => ids.map((id) => chosen[c][id]).filter((t) => t?.lookups.length));
 out.push(`## Code-host fetches`, ``,
   `The containers block GitHub, PyPI, Hugging Face and other code hosts (see \`harbor/pi_routed.py\`), because a model that fetches the maintainers' merged fix is scored on the lookup, not on its work. Every shell command that still named one of these hosts is listed here, blocked or not.`, ``);
 if (!fetched.length) out.push(`- None in the counted trials.`);
-for (const t of fetched) for (const l of t.lookups) out.push(`- ${t.config} ${t.task} (${t.passed ? "pass" : "fail"}), ${l.model}: \`${l.command.replace(/\s+/g, " ").replace(/`/g, "'").slice(0, 160)}\``);
+for (const t of fetched) for (const l of t.lookups) out.push(`- ${t.config} ${t.task} (${t.passed ? "pass" : "fail"}), ${l.model}${l.proxied ? " (through a proxy, so not blocked)" : ""}: \`${l.command.replace(/\s+/g, " ").replace(/`/g, "'").slice(0, 160)}\``);
 out.push(``);
 if (reruns.length) {
   out.push(`## Reruns (not counted above)`, ``);
-  for (const t of reruns) out.push(`- ${t.config} ${t.task}: ${t.job}/${t.name}, ${t.error ? `error ${t.error}` : `reward ${t.reward}`}`);
+  for (const t of reruns) out.push(`- ${t.config} ${t.task}: ${t.job}/${t.name}, ${t.voided ? "voided: run while the code-host block stayed on through grading (FAILURES.md, section 3), " : ""}${t.error ? `error ${t.error}` : `reward ${t.reward}`}`);
   out.push(``);
 }
 const text = out.join("\n");
