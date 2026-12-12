@@ -1,0 +1,141 @@
+{
+    "schema_version": 1,
+    "id": "9486f0c4-9006-4e83-8bae-d4b9921ce317",
+    "task_name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+    "trial_name": "pyinfra-dev__pyinfra-1679_interf__yY7sQfk",
+    "trial_uri": "file:///mnt/c/Users/Komputa/.t3/projects/tenx/routed-harness/jobs/held-A-pyinfra-dev__pyinfra-1679_interface-r3/pyinfra-dev__pyinfra-1679_interf__yY7sQfk",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "pyinfra-dev__pyinfra-1679_interface",
+        "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "2a4a48d37133860ecbd3d6c907d526b0f308b73a72bfee561407ba170ecf6241",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+            "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "pyinfra-dev__pyinfra-1679_interf__yY7sQfk",
+        "trials_dir": "jobs/held-A-pyinfra-dev__pyinfra-1679_interface-r3",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": 3.0,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "pi_routed:PiRouted",
+            "import_path": null,
+            "model_name": "openai-codex/gpt-6.2-sol",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "auth_file": "/home/korvo/.pi-harbor/auth.json",
+                "route_enabled": false
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": false,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "b627ebef-eb5a-4fda-b060-0ddf9aeed414",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi-routed",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "openai-codex/gpt-6.2-sol",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 181784,
+        "n_cache_tokens": 148480,
+        "n_output_tokens": 4274,
+        "cost_usd": 0.124196,
+        "model_usage": {
+            "openai-codex/gpt-6.2-sol": {
+                "n_input_tokens": 181784,
+                "n_cache_tokens": 148480,
+                "n_output_tokens": 4274,
+                "cost_usd": 0.12419599999999997
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-12T06:25:24.669088Z",
+    "finished_at": "2026-12-12T06:42:39.470344Z",
+    "environment_setup": {
+        "started_at": "2026-12-12T06:25:24.719473Z",
+        "finished_at": "2026-12-12T06:25:34.658452Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-12T06:25:34.658515Z",
+        "finished_at": "2026-12-12T06:39:46.875209Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-12T06:39:46.876731Z",
+        "finished_at": "2026-12-12T06:42:25.977253Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-12T06:42:27.650605Z",
+        "finished_at": "2026-12-12T06:42:33.321066Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

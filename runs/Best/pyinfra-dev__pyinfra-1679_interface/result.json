@@ -1,0 +1,141 @@
+{
+    "schema_version": 1,
+    "id": "8fffbe7a-ffb8-4ed3-8689-f34f63ab2914",
+    "task_name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+    "trial_name": "pyinfra-dev__pyinfra-1679_interf__Wp9p93U",
+    "trial_uri": "file:///mnt/c/Users/Komputa/.t3/projects/tenx/routed-harness/jobs/held-Best-pyinfra-dev__pyinfra-1679_interface/pyinfra-dev__pyinfra-1679_interf__Wp9p93U",
+    "task_id": {
+        "org": "swe-rebench",
+        "name": "pyinfra-dev__pyinfra-1679_interface",
+        "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98"
+    },
+    "source": "swe-rebench/swe-rebench-leaderboard",
+    "task_checksum": "2a4a48d37133860ecbd3d6c907d526b0f308b73a72bfee561407ba170ecf6241",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": null,
+            "git_url": null,
+            "git_commit_id": null,
+            "name": "swe-rebench/pyinfra-dev__pyinfra-1679_interface",
+            "ref": "sha256:dca297528ebd09ef6ba00a5215a28dcc3d4721c93406a7d558ac5e58deefbe98",
+            "overwrite": false,
+            "download_dir": null,
+            "source": "swe-rebench/swe-rebench-leaderboard"
+        },
+        "trial_name": "pyinfra-dev__pyinfra-1679_interf__Wp9p93U",
+        "trials_dir": "jobs/held-Best-pyinfra-dev__pyinfra-1679_interface",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "pi_routed:PiRouted",
+            "import_path": null,
+            "model_name": "router/auto",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": true,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "version": "1.8.0",
+                "auth_file": "/home/korvo/.pi-harbor/auth.json",
+                "route_engine": "jev"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": false,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "37ee08a4-7480-42ff-a58f-586d3b50167b",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "pi-routed",
+        "version": "1.8.0",
+        "model_info": {
+            "name": "router/auto",
+            "provider": "harbor-skip-parsing"
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": 113790,
+        "n_cache_tokens": 96256,
+        "n_output_tokens": 2510,
+        "cost_usd": 0.024148048,
+        "model_usage": {
+            "router/auto": {
+                "n_input_tokens": 113790,
+                "n_cache_tokens": 96256,
+                "n_output_tokens": 2510,
+                "cost_usd": 0.024148048000000002
+            }
+        },
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-11T16:44:48.442245Z",
+    "finished_at": "2026-12-11T16:51:11.447381Z",
+    "environment_setup": {
+        "started_at": "2026-12-11T16:44:48.466233Z",
+        "finished_at": "2026-12-11T16:44:53.339146Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-11T16:44:53.339233Z",
+        "finished_at": "2026-12-11T16:49:28.630092Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-11T16:49:28.630350Z",
+        "finished_at": "2026-12-11T16:51:00.571798Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-11T16:51:01.544361Z",
+        "finished_at": "2026-12-11T16:51:06.315551Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}
