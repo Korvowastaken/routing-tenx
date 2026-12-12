@@ -73,6 +73,21 @@ CONFIGS.forEach((c, i) => {
   check(`${c} total spend, paid / list`, spendRow?.[i], `${money(g.paid)} / ${money(g.list)}`);
 });
 
+// The all-attempt row: counted trials plus the voided ones in runs/voided/ (setup failures made no model calls).
+const allRow = rowOf("Spend on every attempt with a result file");
+CONFIGS.forEach((c, i) => {
+  let list = got[c].list, paid = got[c].paid;
+  const vd = join(ROOT, "runs", "voided", c);
+  if (existsSync(vd)) for (const t of readdirSync(vd)) {
+    const f = join(vd, t, "pi-session.jsonl");
+    if (!existsSync(f)) continue;
+    for (const l of lines(f)) { const e = JSON.parse(l);
+      if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) { const x = cost(e.message.model, e.message.provider, e.message.usage); list += x.list; paid += x.paid; }
+      else if (e.type === "usage" && e.usage) { const x = cost(e.model, e.provider, e.usage); list += x.list; paid += x.paid; } }
+  }
+  check(`${c} spend on every attempt, paid / list`, allRow?.[i]?.split(" (")[0], `${money(paid)} / ${money(list)}`);
+});
+
 // Every per-task cell: outcome, paid and list cost.
 const taskRows = Object.fromEntries(results.split("\n").filter((l) => /^\| [\w.-]+__[\w.-]+ \|/.test(l) && !/^\| [\w.-]+__[\w.-]+ \| \d+ \|/.test(l)).map((l) => { const p = l.split("|").map((s) => s.trim()); return [p[1], p.slice(2, 5)]; }));
 for (const c of CONFIGS) for (const [t, want] of Object.entries(got[c].perTask)) {
