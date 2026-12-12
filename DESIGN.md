@@ -60,7 +60,7 @@ cost   = read·r + (prompt − read)·w + out·o, times any long-prompt price st
 - **Step up:** follows the engine's bars. It isn't held back by price.
 
 **When a switch pays.** Take a 60,000-token prefix, 2,000 new tokens and 300 output tokens:
-- **Staying on a warm Sol** costs about $0.014.
+- **Staying on a warm Sol** costs about $0.014: $0.006 to read 60,000 cached tokens at $0.10 per million, $0.005 for 2,000 new tokens at the $2.50 write rate, and $0.003 for 300 output tokens at $10.
 - **Moving down to a cold DeepSeek** costs about $0.019. Every later DeepSeek call costs about $0.0013, so the move pays back after one call.
 - **Moving up** from a warm DeepSeek to a cold Sol costs about $0.158, against $0.0013 for staying: about 120 times the next call.
 

@@ -13,7 +13,7 @@ This page explains, in plain words, the rules in [`policy.yaml`](policy.yaml). T
 | strong | GPT-6.2 Sol (`openai-codex/gpt-6.2-sol`) | $2.00 | $0.10 | $2.50 | $10.00 | 30 min |
 
 - Prices are US dollars per million tokens, at list price. They were checked on 7 December 2026 (sources in `research/research-providers.md`; the full sheet is [`prices.yaml`](prices.yaml)).
-- For DeepSeek we use the higher, peak-hour price, so estimates are never optimistic.
+- For DeepSeek we use the higher, peak-hour price, so the price side of an estimate is never optimistic. The token guesses can still be low: the one held-out step-down cost 42% more than estimated, because its output was longer than guessed (CLAIMS.md, C6).
 - The strong model costs 6.7× the cheap one for input and 8.3× for output. The brief asks for at least 3×. The middle tier costs half of strong.
 - Middle and strong are both OpenAI models on the same login, but they don't share a cache: a switch between them starts cold, like any other switch (we measured this; see `research/observed/README.md`).
 - Two providers: OpenAI (through a ChatGPT subscription login) and DeepSeek (through OpenRouter, paid per token).
@@ -76,7 +76,7 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 6. **Slow calls** (`latency-effort-down`). The target for one model call is **60 seconds**. Suppose the current model's last 5 calls have a median above that, nothing calls for a stronger model, and the model keeps its cache when effort changes. Then the router lowers effort one step, but never below *low*. While calls stay slow, this rule doesn't raise effort again; a step-up for a hard step (rule 3) still can.
 
-7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
+7. **Effort only** (`effort-only`). If the engine is at least 0.85 sure and suggests a different effort on the same tier, effort changes. Raising effort happens at once, unless the current model's calls are over the latency target (rule 6), when this rule doesn't raise it. Lowering it waits for 3 quiet calls, so raised effort isn't dropped the moment things look calm.
 
 8. **Cost ceiling: $3.00 per task, as a downgrade threshold** (`cost-ceiling`). It moves later calls to the cheapest allowed tier; it can't stop a call already running. The $3.00 threshold includes list-price estimates for main-session and sub-agent calls plus Jev's reported cost. At the threshold, the rules engine takes over from Jev and routing picks the cheapest tier the floors allow, even after the switch cap.
 

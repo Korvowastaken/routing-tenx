@@ -4,7 +4,7 @@
 
 ## Recommendation
 
-**Don't roll the router out yet. Run a 20-task trial first, about $14 at list price and a day of machine time.** On five held-out tasks it lost nothing against the frontier model and cost about a third less, but five tasks can't prove "no loss of quality". The cheapest model tied it on these tasks. If the trial shows that routing doesn't pay, that's the answer you asked for.
+**Don't roll the router out yet. Run a 20-task trial first, about $14 at list price and a day of machine time.** On five held-out tasks it passed the same two tasks as the frontier model and cost 37% less per passed task at list price (it paid more in actual money, $0.24 against $0, because the frontier model ran on a flat subscription; and on one failed task it passed one fewer hidden test), but five tasks can't prove "no loss of quality". The cheapest model tied it on these tasks. If the trial shows that routing doesn't pay, that's the answer you asked for.
 
 ## What routing saved and cost on these tasks
 
