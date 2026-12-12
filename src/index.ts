@@ -21,6 +21,7 @@ import { rulesEngine } from "./engines/rules.ts";
 import { extractFeatures, type PiMessage } from "./features.ts";
 import { decide, loadPolicy, loadPrices, rank } from "./policy.ts";
 import { floorReason, STICKY_FLOOR_ENTRY, toolFloor } from "./floor-guard.ts";
+import { appliedEffort } from "./effort.ts";
 import { TraceWriter } from "./trace.ts";
 import { Type } from "typebox";
 import { DELEGATE_KINDS, childArgs, routeDelegate, runChild } from "./delegate.ts";
@@ -187,9 +188,11 @@ export default function (pi: ExtensionAPI) {
       recentDecisions.push(decision);
       if (recentDecisions.length > 50) recentDecisions.shift();
       if (decision.switched) switches++;
-      trace?.write("decision", { reason: request.reason, ...decision });
-
       const model = find(ctx, decision.to.model);
+      // Record the effort Pi will really send: it clamps levels the model doesn't support.
+      const applied = model.reasoning ? appliedEffort(model as any, decision.to.effort) : null;
+      trace?.write("decision", { reason: request.reason, ...decision, appliedEffort: applied });
+
       tierAtCall = decision.to.tier;
       const thinkingLevel = (model.reasoning ? decision.to.effort : request.thinkingLevel) as typeof request.thinkingLevel;
       return { model, thinkingLevel, state: { router: state, ledger: ledger.toJSON() } };

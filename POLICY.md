@@ -134,5 +134,6 @@ These changes came after the freeze and are **not part of the graded result**. R
 7. **Decision traces record switch economics.** The `economics` object shows the evaluated payback figures and why the policy approved or blocked the switch (`src/policy.ts`).
 8. **Main calls, Jev, and sub-agents share the cost ceiling.** At the threshold, the router skips Jev and sends later calls and new sub-tasks to the cheapest tier their floors allow (`src/index.ts`, `src/delegate.ts`).
 9. **The first protected tool call is checked before execution.** A blocked main or child call raises the main session's floor and produces a `floor_guard` trace entry (`src/index.ts`, `src/floor-guard.ts`, `src/child-floor-guard.ts`).
+10. **Each decision records the effort Pi will actually send** (`appliedEffort`). Pi raises an effort level a model doesn't support to the next one up; for DeepSeek V4.1 Flash that turns `medium` into `high` (KNOWN_GAPS.md). The routing decision is unchanged; the trace now shows the real level (`src/effort.ts`, `src/index.ts`).
 
 Each fix has regression tests in `test/`. `git diff policy-0.5.0 -- src` shows the exact code changes.
