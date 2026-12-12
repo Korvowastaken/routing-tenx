@@ -70,6 +70,7 @@ The full account of each failure is in FAILURES.md. These are the gaps it leaves
   2. After a compaction, the cache ledger could be restored from the saved state.
   3. The $3.00 ceiling was checked after the switch cap.
   4. `notMidFix` didn't count edits made through bash.
+- **The floor guard matches paths by name.** Since 12 December, a protected-path tool call below its floor is blocked before it runs (POLICY.md, rule 9). It reads the paths in tool arguments and shell commands, so symlinks, shell expansions, a `cd` before a relative path, and recursive searches that start above a protected folder can get past it. A shell command that only mentions a protected path is also blocked. It hasn't met a real task: no held-out task touched a protected path.
 - **The data Jev sees.** The issue text itself is never sent to Jev, but clipped tool outputs and the agent's own notes are, and they can repeat issue text. The decision trace stores the same features.
 
 ## The switch estimates

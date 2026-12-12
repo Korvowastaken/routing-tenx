@@ -35,7 +35,8 @@ A Pi extension that picks the model and reasoning effort for every LLM call, and
 **Check it from a clean checkout** (Node 22+, no Docker, nothing outside the repo):
 
 ```bash
-npm ci && npm test && npm run typecheck   # unit tests for every policy rule, both engines, the cost model, the delegate tool
+npm ci && npm test && npm run typecheck   # unit tests for every policy rule, both engines, the cost model, the delegate tool and the floor guard
+# ROUTE_TEST_REAL_PI=1 npm test also runs one test that starts Pi's CLI offline with a fixture model; run it in a container
 node scripts/verify.mjs                   # 27 checks: every per-task outcome and cost in RESULTS.md, the totals, and the Brier score, from runs/ and runs/predictions/
 ```
 
@@ -126,6 +127,7 @@ To score the predictions (FAILURES.md), run `node scripts/score-predictions.mjs`
 | `src/features.ts` | Session features and the run signals |
 | `src/cost.ts`, `prices.yaml` | Cache ledger, switch estimates, list prices (checked 7 Dec 2026) |
 | `src/delegate.ts` | Sub-task routing and the child Pi process |
+| `src/floor-guard.ts`, `src/child-floor-guard.ts` | Blocks a protected-path tool call made below its floor, before it runs, in the main session and in sub-agents |
 | `harbor/pi_routed.py` | Harbor adapter |
 | `scripts/run.sh`, `scripts/summarize.mjs` | Run configurations; build RESULTS.md, `runs/` and `traces/` |
 | `scripts/score-predictions.mjs`, `scripts/verify.mjs` | Score PREDICTIONS.md on every held-out attempt; check RESULTS.md and the Brier score against the committed files |
