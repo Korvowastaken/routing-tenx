@@ -75,18 +75,18 @@ class PiRouted(Pi):
     async def install(self, environment: BaseEnvironment) -> None:
         # Pi's install clones nvm from GitHub. In the held-out run the clone broke mid-download
         # ("curl 92 HTTP/2 stream ... CANCEL") on 2 of 7 trials, failing them before any model ran.
-        # Use HTTP/1.1 for git, and retry the install up to 3 times. Same for A, B and Best.
+        # Use HTTP/1.1 for git, and retry the install up to 5 times, 30 s apart. Same for A, B and Best.
         await self.exec_as_root(
             environment, command="git config --system http.version HTTP/1.1 2>/dev/null || true"
         )
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 await super().install(environment)
                 return
             except RuntimeError:
-                if attempt == 2:
+                if attempt == 4:
                     raise
-                await self.exec_as_agent(environment, command='rm -rf "$HOME/.nvm" || true')
+                await self.exec_as_agent(environment, command='rm -rf "$HOME/.nvm" || true; sleep 30')
 
     @override
     async def configure(self, environment: BaseEnvironment) -> None:
