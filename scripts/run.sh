@@ -4,11 +4,11 @@
 #   scripts/run.sh A,B,Best HELDOUT.md   # all three, one task at a time
 #
 # Run from the repo root in WSL2 or Linux with Docker and harbor 0.28.0.
-# Pi install gets 3x the 6-minute setup limit: slow downloads timed it out.
-# Ids come from the arguments, or from any file named as an argument (every owner__repo-N in it).
+# Setup limits are 3x (Pi install) and 4x (image build): GitHub downloads are slow.
+# Ids: the arguments, or every owner__repo-N in a file named as one.
 # A finished trial (a reward, no error but an agent timeout) is skipped, so after a
 # limit or crash the same command resumes.
-# Job folders: jobs/<PREFIX><config>-<task>[-rN]; then: node scripts/summarize.mjs --prefix <PREFIX> ...
+# Jobs: jobs/<PREFIX><config>-<task>[-rN]; then scripts/summarize.mjs.
 #
 # Env: AUTH_FILE (Pi auth.json, default ~/.pi-harbor/auth.json),
 # PREFIX (default held-), ENGINE (default jev), PRUNE=1 to remove each task's image after its
@@ -52,7 +52,7 @@ for id in "${IDS[@]}"; do
     job="$name"; n=2
     while [ -e "jobs/$job" ]; do job="$name-r$n"; n=$((n + 1)); done
     COMMON=(-d "$DATASET" -i "swe-rebench/$id" --no-delete -o jobs --job-name "$job" -a pi_routed:PiRouted
-      --agent-setup-timeout-multiplier 3 --ak version=1.8.0 --ak "auth_file=$AUTH_FILE")
+      --agent-setup-timeout-multiplier 3 --environment-build-timeout-multiplier 4 --ak version=1.8.0 --ak "auth_file=$AUTH_FILE")
     case "$c" in
       A) cfg=(-m "$MODEL_A" --ak route_enabled=false) ;;
       B) cfg=(-m "$MODEL_B" --ak route_enabled=false) ;;
