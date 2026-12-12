@@ -3,16 +3,16 @@
 #
 #   scripts/run.sh A,B,Best HELDOUT.md   # all three, one task at a time
 #
-# Run from the repo root in WSL2 (or Linux) with Docker and harbor 0.28.0.
-# Agent setup (Pi install) gets 3x Harbor's 6 minutes: slow downloads timed it out.
+# Run from the repo root in WSL2 or Linux with Docker and harbor 0.28.0.
+# Pi install gets 3x the 6-minute setup limit: slow downloads timed it out.
 # Ids come from the arguments, or from any file named as an argument (every owner__repo-N in it).
-# A trial that already finished (a reward and no infrastructure error) is skipped, so after a
-# subscription limit or a crash the same command resumes where it stopped.
+# A finished trial (a reward, no error but an agent timeout) is skipped, so after a
+# limit or crash the same command resumes.
 # Job folders: jobs/<PREFIX><config>-<task>[-rN]; then: node scripts/summarize.mjs --prefix <PREFIX> ...
 #
-# Environment: AUTH_FILE (Pi auth.json with your logins, default ~/.pi-harbor/auth.json),
+# Env: AUTH_FILE (Pi auth.json, default ~/.pi-harbor/auth.json),
 # PREFIX (default held-), ENGINE (default jev), PRUNE=1 to remove each task's image after its
-# last configuration (images are about 5 GB each).
+# last configuration (about 5 GB each).
 set -uo pipefail
 CONFIGS="${1:?usage: scripts/run.sh <A|B|Best|A,B,Best> <ids or files>}"; shift
 AUTH_FILE="${AUTH_FILE:-$HOME/.pi-harbor/auth.json}"
@@ -38,7 +38,8 @@ finished() {
 import glob, json, sys
 for f in glob.glob(f"jobs/{sys.argv[1]}*/*/result.json"):
     r = json.load(open(f))
-    if not r.get("exception_info") and (r.get("verifier_result") or {}).get("rewards", {}).get("reward") is not None:
+    e = (r.get("exception_info") or {}).get("exception_type", "AgentTimeoutError")
+    if e == "AgentTimeoutError" and (r.get("verifier_result") or {}).get("rewards", {}).get("reward") is not None:
         sys.exit(0)
 sys.exit(1)
 PY

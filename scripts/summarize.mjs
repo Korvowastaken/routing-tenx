@@ -145,7 +145,7 @@ function readTrial(dir) {
   return {
     overlap,
     dir, name: basename(dir), task: r.task_name.replace(/^.*\//, ""), config: configOf(r), engine: r.config.agent.kwargs?.route_engine,
-    reward, passed: reward === 1, error: r.exception_info ? String(r.exception_info.exception_type ?? "error") : null,
+    reward, passed: reward === 1, error: r.exception_info ? String(r.exception_info.exception_type ?? "error") : null, // AgentTimeoutError: the model ran out of time, a real fail
     finishedAt: r.finished_at, wallSec: r.agent_execution ? sec(r.agent_execution.started_at, r.agent_execution.finished_at) : null,
     // Whole trial as Harbor timed it: image build, Pi install, agent run and hidden tests.
     totalSec: r.started_at && r.finished_at ? sec(r.started_at, r.finished_at) : null,
@@ -169,7 +169,7 @@ for (const c of CONFIGS) {
   chosen[c] = {};
   for (const id of ids) {
     const mine = trials.filter((t) => t.config === c && t.task === id).sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
-    const ok = mine.filter((t) => !t.error && t.reward !== null);
+    const ok = mine.filter((t) => (!t.error || t.error === "AgentTimeoutError") && t.reward !== null);
     const pick = ok.at(-1) ?? mine.at(-1);
     if (pick) chosen[c][id] = pick;
     for (const t of mine) if (t !== pick) reruns.push(t);
@@ -275,7 +275,7 @@ row("Tasks where the agent tried to fetch from a code host or package index", (f
 out.push(``);
 
 out.push(`## Per task`, ``, `| Task | A | B | Best |`, `|---|---|---|---|`);
-const cell = (t) => !t ? "not run" : `${t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}${t.lookups.length ? `, ⚠ ${t.lookups.length} code-host fetch${t.lookups.length > 1 ? "es" : ""}` : ""}`;
+const cell = (t) => !t ? "not run" : `${t.error === "AgentTimeoutError" ? "fail (agent timeout)" : t.error ? `error (${t.error})` : t.passed ? "pass" : "fail"}, ${usd(t.agent.paid.total + t.extra.paid.total)} paid / ${usd(t.agent.list.total + t.extra.list.total)} list, ${t.wallSec ? (t.wallSec / 60).toFixed(1) + " min agent" : "n/a"}${t.totalSec ? ` / ${(t.totalSec / 60).toFixed(1)} min trial` : ""}${t.config === "Best" ? `, ${t.switches} sw` : ""}${t.lookups.length ? `, ⚠ ${t.lookups.length} code-host fetch${t.lookups.length > 1 ? "es" : ""}` : ""}`;
 for (const id of ids) out.push(`| ${id} | ${CONFIGS.map((c) => cell(chosen[c][id])).join(" | ")} |`);
 out.push(``);
 
