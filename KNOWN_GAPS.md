@@ -47,15 +47,15 @@ Every gap we know of, in the work and in the evidence. First written on 9 Decemb
 The full account of each failure is in FAILURES.md. These are the gaps it leaves in the evidence.
 
 - **The router was frozen; the harness wasn't.**
-  - The policy, router code, prices and tests are unchanged since tag `policy-0.5.0`, which was set before the held-out ids were known. The last policy change was on 10 December. `git diff policy-0.5.0..HEAD -- src policy.yaml prices.yaml test package.json` covers the run.
+  - The policy, router code, prices and tests are unchanged since tag `policy-0.5.0`, which was set before the held-out ids were known. The last policy change was on 10 December. `git diff policy-0.5.0..c8722a2 -- src policy.yaml prices.yaml test package.json` is empty; `c8722a2` added the held-out results. Later commits change `src/` and `test/` to fix edge cases found in review (POLICY.md, "Changes after the held-out run"). Those fixes were not part of the evaluated router.
   - During the run, I changed how the adapter installs Pi, the setup timeouts, how a timeout is counted, and when the code-host block is lifted. These changes are listed in FAILURES.md, section 3. Each applied to A, B and Best alike, and none changed a model, the policy or the grading.
   - So the 15 scored trials didn't all run under the same adapter revision (start times are in `runs/heldout-index.json`):
     - Five ran on 11 December, before the install fixes: hermes for all three configurations, pyinfra Best and copier A. The install fixes affect only how Pi gets into the container.
     - Twelve were graded with the code-host block still on. Only the three fusesoc trials (from 10:42 UTC on 12 December) were graded with it lifted. I checked every test log: only fusesoc's tests use the network, and fusesoc was rerun for all three configurations after the fix.
-- **One task can't be passed in this environment.** ytmusicapi-909 needs a YouTube Music login and live API access in its tests. The maintainers' own fix scores the same 22 of 39 that all three configurations scored (`runs/oracle/`). RESULTS.md shows the pass count over all 5 tasks and over the 4 passable ones.
+- **One task isn't passable in this environment.** ytmusicapi-909's tests error on a missing YouTube Music login (14 tests) and fail on live-API responses (3). The maintainers' own fix scores the same 22 of 39 that all three configurations scored (`runs/oracle/`). RESULTS.md shows the pass count over all 5 tasks and over the 4 passable ones.
 - **The code-host block can be bypassed.**
   - It points hostnames at 0.0.0.0 in `/etc/hosts`. Docker Desktop also gives containers an HTTP proxy (192.168.65.7:3128), and on ytmusicapi B found it and cloned the upstream repo through it. Its fix matched the merged patch on 20 of 20 lines.
-  - No pass count changed, because that task can't be passed here. No other trial used the proxy.
+  - No pass count changed: the reference fix fails that task here too. B's cost, time and overlap figures for it are contaminated. No other trial used the proxy.
   - A real fix would be network policy: drop all outbound traffic except the model APIs, and unset proxy variables. The agent runs as root, so the fix has to live outside the container.
   - RESULTS.md flags any command that sets a proxy.
 - **The held-out index was rebuilt after the runs.** PREDICTIONS.md promised `runs/heldout-index.json` before the first held-out run. It was written on 12 December, from every job folder Harbor created (FAILURES.md, section 1). It is complete, but it can't prove it was fixed in advance.

@@ -1,5 +1,11 @@
 # TRP2 Week 1 plan: The Routed Harness (subscription edition)
 
+> **This is the original plan, written on 7–8 December, before any run. It is kept as written.** Where the final run differed, the final files win:
+> - Money: OpenRouter calls were paid, not $0. RESULTS.md reports "paid" (provider meter) and "list" (prices.yaml) separately.
+> - Reruns: a trial that failed before the model started was rerun; an agent timeout counts as a fail and is never rerun (FAILURES.md, section 3).
+> - Pool: a middle tier (GPT-6.1 Terra) was added on 10 December (POLICY.md).
+> - The held-out index promised for 11 December was rebuilt after the run (FAILURES.md, section 1).
+
 This plan runs the whole assignment on the subscriptions each person already has, with no API bills. Anyone can follow it: wherever a model is named, substitute the ones your own logins give you.
 
 The research notes behind it are in `research/`: `research-pi.md`, `research-harbor.md`, `research-providers.md`.
