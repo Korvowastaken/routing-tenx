@@ -37,6 +37,7 @@ from pydantic import Field
 
 from harbor.agents.installed.pi import Pi, PiOptions
 from harbor.environments.base import BaseEnvironment
+from harbor.models.agent.context import AgentContext
 
 REPO = Path(__file__).resolve().parent.parent
 REMOTE_EXT = "/installed-agent/routed-harness"
@@ -133,6 +134,26 @@ class PiRouted(Pi):
         if self.options.route_enabled:
             await self._install_extension(environment)
         await self._block_hosts(environment)
+
+    @override
+    async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
+        try:
+            await super().run(instruction, environment, context)
+        finally:
+            await self._unblock_hosts(environment)
+
+    async def _unblock_hosts(self, environment: BaseEnvironment) -> None:
+        # The block is for the agent only. Some hidden tests download from GitHub themselves
+        # (fusesoc's test_export), so lift it before the verifier runs. Rewrite in place:
+        # Docker bind-mounts /etc/hosts, so sed -i can't replace the file.
+        try:
+            await self.exec_as_root(
+                environment,
+                command="h=$(sed '/# routed-harness: no upstream fixes/,$d' /etc/hosts) "
+                "&& printf '%s\\n' \"$h\" > /etc/hosts",
+            )
+        except Exception:  # noqa: BLE001 - never turn a finished agent run into an error
+            pass
 
     async def _block_hosts(self, environment: BaseEnvironment) -> None:
         hosts = [h for h in self.options.block_hosts if h]
