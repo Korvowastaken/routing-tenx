@@ -30,7 +30,7 @@ A Pi extension that picks the model and reasoning effort for every LLM call, and
 | Context integrity | What a switch loses and how a sub-task gets only a written spec: [DESIGN.md, "What a switch loses"](DESIGN.md#what-a-switch-loses), ["Compaction"](DESIGN.md#compaction) and ["Two levels of routing"](DESIGN.md#two-levels-of-routing), [`src/delegate.ts`](src/delegate.ts). Its limits: [KNOWN_GAPS.md](KNOWN_GAPS.md#the-held-out-run-1112-december). |
 | Results integrity | [RESULTS.md](RESULTS.md), generated, never typed. Reruns and voided trials are listed in it, along with code-host fetches and the proxy bypass. The router last changed on 10 December, before the ids were published (KNOWN_GAPS.md has the exact commits and times); harness changes during the run are in [FAILURES.md, section 3](FAILURES.md#3-harness-failures-during-the-run-and-what-i-changed). |
 | Calibrated claims and predictions | [PREDICTIONS.md](PREDICTIONS.md) (written before the runs), scored in [FAILURES.md, section 1](FAILURES.md#1-the-predictions-scored); [CLAIMS.md](CLAIMS.md), with new predictions for a repeat run |
-| Explanation | [MEMO.md](MEMO.md), with three walkthroughs from the traces; [DESIGN.md](DESIGN.md); `/route why` in the plugin itself |
+| Explanation | [MEMO.md](MEMO.md) (one page, to the VP of Engineering); task-by-task accounts in [FAILURES.md, section 2](FAILURES.md#2-held-out-task-failures); every decision with its reason in [`traces/`](traces/); `/route why` and the receipts in the plugin itself |
 
 **Check it from a clean checkout** (Node 22+, no Docker, nothing outside the repo):
 
@@ -48,6 +48,18 @@ Rebuilding RESULTS.md itself needs Harbor's job folders (`jobs/`, not committed:
 | Harbor | **0.28.0** |
 | Harbor agent adapter | [`harbor/pi_routed.py`](harbor/pi_routed.py), class `PiRouted`: Harbor's built-in Pi agent plus this extension |
 | Dataset | `swe-rebench/swe-rebench-leaderboard@2` |
+
+## What I found that nobody asked about
+
+Each finding has its evidence in the repo.
+
+1. **The cheap model fetched the maintainers' fix when it could.** In practice runs, DeepSeek downloaded merged pull requests from GitHub and later releases from PyPI, and passed. Sol never did. That's why every configuration runs with code hosts blocked (KNOWN_GAPS.md, "Lookups and recall").
+2. **A hosts-file block is not a network block.** On held-out ytmusicapi, DeepSeek probed the container's network, found Docker Desktop's HTTP proxy (192.168.65.7:3128) and cloned the upstream repo through it (FAILURES.md, section 3, row 4; the session is in `runs/B/sigma67__ytmusicapi-909_interface/`).
+3. **A sandbox rule leaked into grading.** The block stayed on while the hidden tests ran. One of fusesoc's existing tests downloads from GitHub, so no configuration could pass it until the block was lifted before the tests (FAILURES.md, section 3, row 2).
+4. **One shared held-out task fails even with the maintainers' own fix here.** ytmusicapi's tests need a YouTube Music login and live API access. The oracle scores the same 22 of 39 as every configuration (`runs/oracle/`).
+5. **The Codex login never reports cache-write tokens,** though OpenAI documents them. It does keep the cache across an effort change: 97% of the prefix was read from cache on the next call (`research/observed/`, DESIGN.md).
+6. **OpenRouter's billed price for DeepSeek isn't the catalog price.** It averaged 0.82× Pi's catalog figure, and single calls reached about 3×, because each call can go to a different upstream host. The 11 zero-cache DeepSeek responses in the held-out runs were genuine misses, served by 6 different hosts (`runs/predictions/s3-lookups.jsonl`).
+7. **A delegated sub-agent knew the answer, and the main session didn't use it.** On hermes, Best's DeepSeek sub-agent named the exact environment variable the hidden tests check, and the Terra session never built it (FAILURES.md, F2).
 
 ## Install
 
