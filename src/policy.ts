@@ -32,14 +32,15 @@ export function validatePolicy(p: Policy): void {
     if (!names.has(v.tier)) throw new Error(`policy: delegate.byKind.${k} tier "${v.tier}" is not a tier`);
 }
 
-const rank = (p: Policy, tier: string) => p.tiers.findIndex((t) => t.name === tier);
+export const rank = (p: Policy, tier: string | null | undefined) => p.tiers.findIndex((t) => t.name === tier);
 const tierOf = (p: Policy, name: string): Tier => p.tiers[Math.max(0, rank(p, name))];
 
 /** Highest floor triggered by the paths the agent has touched, or null. */
-export function floorFor(p: Policy, paths: string[]): string | null {
+export function floorFor(p: Policy, paths: string[], ignoreCase = false): string | null {
+  const key = (path: string) => ignoreCase ? path.toLowerCase() : path;
   let best: string | null = null;
   for (const f of p.floors) {
-    const hit = paths.some((path) => f.paths.some((fp) => `/${path}`.includes(`/${fp}`)));
+    const hit = paths.some((path) => f.paths.some((fp) => key(`/${path}`).includes(key(`/${fp}`))));
     if (hit && (best === null || rank(p, f.minTier) > rank(p, best))) best = f.minTier;
   }
   return best;
@@ -49,6 +50,7 @@ export interface DecideInput {
   features: Features;
   advice: Advice;
   state: RouterState | undefined; // undefined on the first call
+  guardFloorTier?: RouterState["floorTier"];
   spentUsd?: number; // current spend, including any engine usage for this decision
   policy: Policy;
   prices: PriceSheet;
@@ -117,10 +119,8 @@ export function decide(x: DecideInput): DecideOutput {
 
   const stay = first ? null : estimate(cur);
   const candidates: CallEstimate[] = p.tiers.filter((t) => t.name !== cur.name || first).map(estimate);
-  const visibleFloor = floorFor(p, f.pathsTouched);
-  const savedFloor = s.floorTier ?? null;
-  const floorTier = savedFloor !== null && rank(p, savedFloor) > (visibleFloor === null ? -1 : rank(p, visibleFloor))
-    ? savedFloor : visibleFloor;
+  const floorTier = [s.floorTier ?? null, floorFor(p, f.pathsTouched), x.guardFloorTier ?? null]
+    .reduce<string | null>((highest, floor) => rank(p, floor) > rank(p, highest) ? floor : highest, null);
 
   let tier = cur.name;
   let effort: Effort = s.effort;
@@ -256,8 +256,8 @@ export function decide(x: DecideInput): DecideOutput {
     const protectedPaths = f.pathsTouched.filter((path) => p.floors.some((floor) =>
       floor.minTier === floorTier && floor.paths.some((prefix) => `/${path}`.includes(`/${prefix}`))));
     why = protectedPaths.length
-      ? `The agent touched a protected path (${protectedPaths.join(", ")}): ${floorTier} is the lowest tier allowed.`
-      : `The agent touched a protected path earlier in this task, so ${floorTier} is the lowest tier allowed.`;
+      ? `A tool call named a protected path (${protectedPaths.join(", ")}): ${floorTier} is the lowest tier allowed.`
+      : `A protected path triggered a floor in this task, so ${floorTier} is the lowest tier allowed.`;
   }
 
   const switched = !first && tier !== cur.name;

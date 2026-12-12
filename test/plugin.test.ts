@@ -1,8 +1,9 @@
 // Loads the extension against a fake Pi and drives a short session through it.
-import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import plugin from "../src/index.ts";
 import { initialState } from "../src/policy.ts";
 import { policy } from "./helpers.ts";
@@ -12,6 +13,7 @@ function fakePi() {
   const commands: Record<string, any> = {};
   const tools: Record<string, any> = {};
   const usage: any[] = [];
+  const entries: { type: "custom"; customType: string; data: unknown }[] = [];
   let vm: any;
   const api: any = {
     on: (e: string, h: Function) => ((handlers[e] ??= []).push(h), () => {}),
@@ -19,17 +21,23 @@ function fakePi() {
     registerCommand: (n: string, c: any) => (commands[n] = c),
     registerTool: (tool: any) => (tools[tool.name] = tool),
     appendUsage: (r: any) => usage.push(r),
+    appendEntry: (customType: string, data: unknown) => entries.push({ type: "custom", customType, data }),
   };
   const ctx: any = {
     hasUI: false,
     cwd: process.cwd(),
-    sessionManager: { getSessionId: () => "test", getBranch: () => [] },
+    sessionManager: { getSessionId: () => "test", getBranch: () => entries },
     modelRegistry: {
       find: (provider: string, id: string) => ({ provider, id, reasoning: true }),
       findOfType: () => undefined,
     },
   };
-  const emit = async (e: string, ev: any) => { for (const h of handlers[e] ?? []) await h(ev, ctx); };
+  const emit = async (e: string, ev: any) => {
+    for (const h of handlers[e] ?? []) {
+      const result = await h(ev, ctx);
+      if (result !== undefined) return result;
+    }
+  };
   return { api, ctx, emit, commands, tools, usage, get vm() { return vm; } };
 }
 
@@ -56,7 +64,92 @@ async function startJev(classify: () => Promise<unknown>, classifierExists = tru
 
 const firstRequest = { messages: [{ role: "user", content: "Fix it." }], thinkingLevel: "medium", reason: "user" };
 
+async function startRules(onTestFinished: (cleanup: () => void) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "route-guard-"));
+  vi.stubEnv("ROUTE_TRACE_DIR", dir);
+  vi.stubEnv("ROUTE_ENGINE", "rules");
+  vi.stubEnv("ROUTE_OFF", "0");
+  vi.stubEnv("ROUTE_DELEGATE", "1");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const pi = fakePi();
+  pi.ctx.cwd = dir;
+  pi.ctx.model = { provider: "router", id: "auto" };
+  plugin(pi.api);
+  await pi.emit("session_start", {});
+  const readTrace = () => readFileSync(join(dir, "route-test.jsonl"), "utf8").trim().split("\n")
+    .map((line) => JSON.parse(line));
+  const requestAtCeiling = { ...firstRequest,
+    state: { router: { ...initialState(policy), spentUsd: policy.costCeilingPerTask }, ledger: {} } };
+  return { pi, dir, readTrace, requestAtCeiling };
+}
+
 describe("plugin", () => {
+  it.each([
+    { toolName: "read", input: { path: "payments/charge.ts" }, path: "payments/charge.ts" },
+    { toolName: "bash", input: { command: "cat 'billing/invoice.ts'" }, path: "billing/invoice.ts" },
+  ])("blocks the first protected $toolName call and sends the next request to the floor", async ({ toolName, input, path }) => {
+    const { pi, readTrace, requestAtCeiling } = await startRules(onTestFinished);
+    const first = await pi.vm.route(requestAtCeiling, pi.ctx);
+    expect(first.state.router.tier).toBe("cheap");
+
+    const result = await pi.emit("tool_call", { type: "tool_call", toolName, input, toolCallId: "protected" });
+    expect(result).toEqual({ block: true, reason: `Protected path ${path} needs the strong tier. The next call will be routed there.` });
+    expect(readTrace().find((entry) => entry.kind === "floor_guard")).toMatchObject({
+      tool: toolName, path, tierAtCall: "cheap", floorTier: "strong",
+    });
+    const next = await pi.vm.route({ ...requestAtCeiling, state: first.state }, pi.ctx);
+    expect(next.state.router).toMatchObject({ tier: "strong", floorTier: "strong" });
+  });
+
+  it("allows a protected directory at the floor and keeps the floor for the next call", async ({ onTestFinished }) => {
+    const { pi, requestAtCeiling } = await startRules(onTestFinished);
+    const first = await pi.vm.route(firstRequest, pi.ctx);
+    expect(first.state.router.tier).toBe("strong");
+    const result = await pi.emit("tool_call", { type: "tool_call", toolName: "ls", input: { path: "payments" }, toolCallId: "protected" });
+    expect(result).toBeUndefined();
+    const resumed = fakePi();
+    resumed.ctx.sessionManager.getBranch = pi.ctx.sessionManager.getBranch;
+    plugin(resumed.api);
+    await resumed.emit("session_start", { reason: "resume" });
+    const next = await resumed.vm.route({ ...requestAtCeiling, state: {
+      router: { ...first.state.router, spentUsd: policy.costCeilingPerTask }, ledger: {},
+    } }, resumed.ctx);
+    expect(next.state.router).toMatchObject({ tier: "strong", floorTier: "strong" });
+  });
+
+  it("allows a protected call when routing is switched off", async ({ onTestFinished }) => {
+    const { pi, readTrace, requestAtCeiling } = await startRules(onTestFinished);
+    const first = await pi.vm.route(requestAtCeiling, pi.ctx);
+    expect(first.state.router.tier).toBe("cheap");
+    await pi.commands.route.handler("off", pi.ctx);
+    const result = await pi.emit("tool_call", { type: "tool_call", toolName: "read", input: { path: "payments/charge.ts" }, toolCallId: "protected" });
+    expect(result).toBeUndefined();
+    expect(readTrace().some((entry) => entry.kind === "floor_guard")).toBe(false);
+  });
+
+  // Starts Pi's own CLI (offline: a fixture model, in-memory auth, a temp folder). Opt in with
+  // ROUTE_TEST_REAL_PI=1, best inside a container: Pi runs with full access to the machine it runs on.
+  it.skipIf(!process.env.ROUTE_TEST_REAL_PI)("blocks a cheap child's protected write before it runs and raises the parent's floor", async ({ onTestFinished }) => {
+    const { pi, dir, readTrace, requestAtCeiling } = await startRules(onTestFinished);
+    const first = await pi.vm.route(requestAtCeiling, pi.ctx);
+    vi.stubEnv("PI_CODING_AGENT_DIR", join(dir, "pi-agent"));
+    vi.stubEnv("ROUTE_DELEGATE_PI", fileURLToPath(new URL("./fixtures/floor-pi.mjs", import.meta.url)));
+
+    const result = await pi.tools.delegate.execute("d-guard", { kind: "edit", spec: "Write the fixture." }, undefined, undefined, pi.ctx);
+    expect(result.content[0].text).toContain("Finished the fixture sub-task.");
+    expect(result.content[0].text).toContain("Protected path payments/charge.ts needs the strong tier.");
+    expect(readFileSync(join(dir, "open.txt"), "utf8")).toBe("fixture");
+    expect(existsSync(join(dir, "payments", "charge.ts"))).toBe(false);
+    expect(readTrace().find((entry) => entry.kind === "floor_guard")).toMatchObject({
+      child: true, tool: "write", path: "payments/charge.ts", tierAtCall: "cheap", floorTier: "strong",
+    });
+    const next = await pi.vm.route({ ...requestAtCeiling, state: first.state }, pi.ctx);
+    expect(next.state.router).toMatchObject({ tier: "strong", floorTier: "strong" });
+  }, 20_000);
+
   it.each([
     ["missing classifier", async () => jevReply(hardStep), false],
     ["non-stop completion", async () => jevReply(hardStep, 0, "error"), true],

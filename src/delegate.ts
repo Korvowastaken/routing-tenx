@@ -4,7 +4,10 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { floorFor } from "./policy.ts";
+import { fileURLToPath } from "node:url";
+import { Value } from "typebox/value";
+import { CHILD_FLOOR_BLOCK_ENTRY, FloorBlockSchema, type FloorBlock } from "./floor-guard.ts";
+import { floorFor, rank } from "./policy.ts";
 import type { DelegateKind, Effort, Policy } from "./types.ts";
 
 export const DELEGATE_KINDS: DelegateKind[] = ["search", "edit", "review"];
@@ -39,8 +42,7 @@ export function routeDelegate(
   files: string[],
   opts: { off: boolean; done: number; spentUsd?: number },
 ): DelegateRoute {
-  const rank = (t: string) => policy.tiers.findIndex((x) => x.name === t);
-  const tierModel = (t: string) => policy.tiers[rank(t)].model;
+  const tierModel = (t: string) => policy.tiers[rank(policy, t)].model;
   const d = policy.delegate;
   const pinnedTier = policy.tiers.find((t) => t.model === policy.pinnedModel)?.name ?? policy.tiers[policy.tiers.length - 1].name;
 
@@ -58,7 +60,7 @@ export function routeDelegate(
     return { ok: true, tier, model: tierModel(tier), effort: pick.effort, rule: "cost-ceiling",
       why: `The task reached its $${policy.costCeilingPerTask} ceiling, so the ${kind} sub-task runs on ${tier}, the cheapest tier allowed.` };
   }
-  if (floor && rank(floor) > rank(pick.tier))
+  if (floor && rank(policy, floor) > rank(policy, pick.tier))
     return { ok: true, tier: floor, model: tierModel(floor), effort: pick.effort, rule: "delegate-floor",
       why: `The spec names a protected path, so the ${kind} sub-task runs on ${floor} instead of ${pick.tier}.` };
   return { ok: true, tier: pick.tier, model: tierModel(pick.tier), effort: pick.effort, rule: "delegate-kind",
@@ -82,6 +84,7 @@ export interface ChildResult {
   output: string;
   turns: number;
   messages: ChildUsage[];
+  floorBlocks: FloorBlock[];
   stderr: string;
   durationMs: number;
 }
@@ -97,6 +100,7 @@ function piInvocation(args: string[]): { command: string; args: string[] } {
 export function childArgs(route: DelegateRoute, kind: DelegateKind, spec: string): string[] {
   const args = ["--mode", "json", "-p", "--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates",
     "--model", route.model, "--thinking", route.effort];
+  if (route.rule !== "delegate-off") args.push("--extension", fileURLToPath(new URL("./child-floor-guard.ts", import.meta.url)));
   const tools = TOOLS_BY_KIND[kind];
   if (tools) args.push("--tools", tools.join(","));
   args.push(`${CHILD_PREAMBLE}\n\nSpec (${kind}):\n${spec}`);
@@ -109,15 +113,19 @@ export function runChild(
   timeoutMs: number,
   signal: AbortSignal | undefined,
   onMessage: (m: ChildUsage) => void,
+  guard: { policyPath: string; tier: string },
 ): Promise<ChildResult> {
   const started = Date.now();
-  const result: ChildResult = { status: "completed", output: "", turns: 0, messages: [], stderr: "", durationMs: 0 };
+  const result: ChildResult = { status: "completed", output: "", turns: 0, messages: [], floorBlocks: [], stderr: "", durationMs: 0 };
   return new Promise((resolve) => {
     const inv = piInvocation(args);
     let buffer = "";
     let settled = false;
     let killedFor: "timeout" | "aborted" | null = null;
-    const proc = spawn(inv.command, inv.args, { cwd, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+    const proc = spawn(inv.command, inv.args, {
+      cwd, shell: false, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ROUTE_CHILD_POLICY: guard.policyPath, ROUTE_CHILD_TIER: guard.tier },
+    });
     const kill = (why: "timeout" | "aborted") => {
       if (proc.exitCode !== null) return;
       killedFor = why;
@@ -132,6 +140,10 @@ export function runChild(
       if (!l.trim()) return;
       let e: any;
       try { e = JSON.parse(l); } catch { return; }
+      if (e?.type === "entry_appended" && e.entry?.type === "custom" && e.entry.customType === CHILD_FLOOR_BLOCK_ENTRY
+          && Value.Check(FloorBlockSchema, e.entry.data)) {
+        result.floorBlocks.push(e.entry.data);
+      }
       if (e?.type !== "message_end" || e.message?.role !== "assistant") return;
       const m = e.message;
       result.turns++;
@@ -143,8 +155,8 @@ export function runChild(
         onMessage(u);
       }
     };
-    proc.stdout.on("data", (d) => {
-      const parts = (buffer + d.toString()).split("\n");
+    proc.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      const parts = (buffer + chunk).split("\n");
       buffer = parts.pop() ?? "";
       parts.forEach(line);
     });

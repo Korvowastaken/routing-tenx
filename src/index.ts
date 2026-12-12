@@ -11,7 +11,7 @@
 // A route.json next to package.json ({engine, off, traceDir}) sets the same defaults; the
 // Harbor adapter writes one. Environment variables win over it.
 
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -19,7 +19,8 @@ import { CacheLedger, actualCost, type LedgerEntry } from "./cost.ts";
 import { makeJevEngine } from "./engines/jev.ts";
 import { rulesEngine } from "./engines/rules.ts";
 import { extractFeatures, type PiMessage } from "./features.ts";
-import { decide, loadPolicy, loadPrices } from "./policy.ts";
+import { decide, loadPolicy, loadPrices, rank } from "./policy.ts";
+import { floorReason, STICKY_FLOOR_ENTRY, toolFloor } from "./floor-guard.ts";
 import { TraceWriter } from "./trace.ts";
 import { Type } from "typebox";
 import { DELEGATE_KINDS, childArgs, routeDelegate, runChild } from "./delegate.ts";
@@ -43,7 +44,7 @@ interface CallRecord {
 }
 
 export default function (pi: ExtensionAPI) {
-  const policyPath = process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml");
+  const policyPath = resolve(process.env.ROUTE_POLICY ?? join(ROOT, "policy.yaml"));
   const policy = loadPolicy(policyPath);
   const prices = loadPrices(process.env.ROUTE_PRICES ?? join(ROOT, "prices.yaml"));
   const fileCfg: { engine?: string; off?: boolean; traceDir?: string; jevProvider?: string; jevModel?: string; subscriptionProviders?: string[]; delegate?: boolean } =
@@ -81,6 +82,8 @@ export default function (pi: ExtensionAPI) {
   let spentUsd = 0;
   let trace: TraceWriter | undefined;
   let lastDecision: Decision | undefined;
+  let guardFloorTier: string | null = null;
+  let tierAtCall: string | null | undefined;
   const recentDecisions: Decision[] = [];
   let switches = 0;
   let delegations = 0;
@@ -106,10 +109,34 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_e, ctx) => {
     hostCtx = ctx;
-    const compacted = ctx.sessionManager.getBranch().filter((entry) => entry.type === "compaction").at(-1);
+    const branch = ctx.sessionManager.getBranch();
+    const compacted = branch.filter((entry) => entry.type === "compaction").at(-1);
     priorCompactionMs = compacted ? Date.parse(compacted.timestamp) : undefined;
+    guardFloorTier = null;
+    tierAtCall = undefined;
+    for (const entry of branch) {
+      if (entry.type === "custom" && entry.customType === STICKY_FLOOR_ENTRY && typeof entry.data === "string"
+          && rank(policy, entry.data) > rank(policy, guardFloorTier)) guardFloorTier = entry.data;
+    }
     trace = new TraceWriter(traceDir, ctx.sessionManager.getSessionId());
     trace.write("plugin_loaded", { policyVersion: policy.version, policyPath, engine: engineName, off, pricesChecked: prices.checked });
+  });
+
+  function raiseFloor(tier: string) {
+    if (rank(policy, tier) <= rank(policy, guardFloorTier)) return;
+    guardFloorTier = tier;
+    pi.appendEntry(STICKY_FLOOR_ENTRY, tier);
+  }
+
+  pi.on("tool_call", (e, ctx) => {
+    if (off || tierAtCall === undefined) return;
+    if (ctx.model && (ctx.model.provider !== "router" || ctx.model.id !== "auto")) return;
+    const hit = toolFloor(policy, e, ctx.cwd);
+    if (!hit) return;
+    raiseFloor(hit.floorTier);
+    if (rank(policy, tierAtCall) >= rank(policy, hit.floorTier)) return;
+    trace?.write("floor_guard", { tool: e.toolName, ...hit, tierAtCall });
+    return { block: true, reason: `${floorReason(hit)} The next call will be routed there.` };
   });
 
   pi.registerVirtualModel<SessionState>({
@@ -154,7 +181,7 @@ export default function (pi: ExtensionAPI) {
       }
       const { decision, state } = decide({
         features, advice, policy, prices, ledger, nowMs: Date.now(), spentUsd,
-        state: request.state?.router,
+        state: request.state?.router, guardFloorTier,
       });
       lastDecision = decision;
       recentDecisions.push(decision);
@@ -163,15 +190,19 @@ export default function (pi: ExtensionAPI) {
       trace?.write("decision", { reason: request.reason, ...decision });
 
       const model = find(ctx, decision.to.model);
+      tierAtCall = decision.to.tier;
       const thinkingLevel = (model.reasoning ? decision.to.effort : request.thinkingLevel) as typeof request.thinkingLevel;
       return { model, thinkingLevel, state: { router: state, ledger: ledger.toJSON() } };
     },
   });
 
   pi.on("message_end", async (e) => {
-    const m = e.message as any;
-    if (m?.role !== "assistant" || !m.usage) return;
+    const m = e.message;
+    if (m.role !== "assistant") return;
     const full = `${m.provider}/${m.model}`;
+    const tier = policy.tiers.find((t) => t.model === full)?.name ?? null;
+    tierAtCall = tier;
+    if (!m.usage) return;
     const usage = { input: m.usage.input ?? 0, cacheRead: m.usage.cacheRead ?? 0, cacheWrite: m.usage.cacheWrite ?? 0, output: m.usage.output ?? 0 };
     ledger.record(full, m.timestamp ?? Date.now(), usage);
     coldAfterCompaction = false;
@@ -180,7 +211,6 @@ export default function (pi: ExtensionAPI) {
     const listUsd = p ? actualCost(p, usage) : (m.usage.cost?.total ?? 0);
     const pinnedUsd = pp ? actualCost(pp, usage) : listUsd;
     spentUsd += listUsd;
-    const tier = policy.tiers.find((t) => t.model === full)?.name ?? null;
     calls.push({ model: full, tier, usage, listUsd, pinnedUsd, billedUsd: billed(m.provider, m.usage, listUsd) });
     trace?.write("usage", { model: full, tier, thinkingLevel: m.thinkingLevel, usage, listUsd, piCostUsd: m.usage.cost?.total, durationMs: m.durationMs });
   });
@@ -285,14 +315,20 @@ export default function (pi: ExtensionAPI) {
         try {
           pi.appendUsage({ kind: "subagent", provider: m.provider, model: m.model, usage: m.usage, note: `delegate ${params.kind}` } as any);
         } catch {}
-      });
+      }, { policyPath, tier });
+      for (const block of res.floorBlocks) {
+        raiseFloor(block.floorTier);
+        trace?.write("floor_guard", { child: true, ...block });
+      }
       trace?.write("delegate_end", { subtask: params.kind, model: route.model, status: res.status, turns: res.turns, listUsd, durationMs: res.durationMs,
         stderrTail: res.status === "completed" ? undefined : res.stderr.slice(-1500) });
       const out = res.output.length > 12_000 ? res.output.slice(0, 12_000) + "\n[report cut at 12,000 characters]" : res.output;
       const footer = `[delegate ${params.kind}: ${route.model} at ${route.effort}, ${res.turns} calls, ${(res.durationMs / 1000).toFixed(0)}s, list-price $${listUsd.toFixed(4)}, ${res.status}]`;
       const body = res.status === "completed" ? out || "(the sub-agent returned no report)"
         : `The sub-task ${res.status}. ${out ? "Last report:\n" + out : ""}${res.stderr ? "\nError output (tail):\n" + res.stderr.slice(-1500) : ""}`;
-      return { content: [{ type: "text", text: `${body}\n\n${footer}` }], details: { route, status: res.status, turns: res.turns, listUsd } };
+      const blocks = res.floorBlocks.map((block) => `[delegate blocked ${block.tool}: ${floorReason(block)}]`);
+      return { content: [{ type: "text", text: [body, ...blocks, footer].join("\n\n") }],
+        details: { route, status: res.status, turns: res.turns, listUsd } };
     },
   } as any);
 

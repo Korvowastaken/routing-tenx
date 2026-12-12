@@ -78,7 +78,7 @@ Each rule's name in brackets is the `rule` field in the trace.
 
 8. **Cost ceiling: $3.00 per task, as a downgrade threshold** (`cost-ceiling`). It moves later calls to the cheapest allowed tier; it can't stop a call already running. The $3.00 threshold includes list-price estimates for main-session and sub-agent calls plus Jev's reported cost. At the threshold, the rules engine takes over from Jev and routing picks the cheapest tier the floors allow, even after the switch cap.
 
-9. **Floors for sensitive code** (`floor`). Once the agent has read, edited, listed or searched a file under `payments/`, `auth/`, `billing/` or `crypto/`, or named such a path in a shell command, the task stays at or above the **strong** tier, including after compaction or resume. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine.
+9. **Floors for sensitive code** (`floor`). Before a tool runs, the router checks its file or directory argument or the paths named in its shell command. An attempted access to `payments/`, `auth/`, `billing/` or `crypto/` raises the task's floor to **strong**, including after compaction or resume. Pi blocks the tool if the model that requested it is below strong and tells the agent that the next call will run at the floor. Tools requested at or above the floor may proceed. A floor takes precedence over the cost ceiling, which takes precedence over the switch cap and then the engine. The guard is disabled when routing is off.
 
 If none of these rules applies, the model stays where it is (`stay`), and its cache stays warm.
 
@@ -99,7 +99,7 @@ The agent can hand a self-contained piece of work to a **sub-agent** with the `d
 | review | read only: check a change or plan for mistakes | strong | medium |
 
 - **At most 4 sub-tasks per task, each stopped after 10 minutes** (`delegate-limit`).
-- **Floors apply to sub-tasks too** (`delegate-floor`). A spec that names a file under a protected path runs on strong.
+- **Floors apply to sub-tasks too** (`delegate-floor`). A spec that names a file under a protected path runs on strong. If a child on a lower tier tries to use a tool on a protected path, Pi blocks it and reports the path to the parent. The parent's next call routes at or above the floor.
 - **Off switch** (`delegate-off`). When routing is off, sub-tasks run on the pinned model.
 - **Costs count.** A sub-agent's calls are priced, added to the task's receipt and counted toward the cost ceiling. At the ceiling, new sub-tasks use the cheapest tier their spec's floor allows (`cost-ceiling`).
 
@@ -131,5 +131,6 @@ The held-out results come from the router at tag `policy-0.5.0`. After the run, 
 6. **Missing or invalid Jev advice triggers fallback.** The rules engine takes over and the trace records the failure (`src/engines/jev.ts`, `src/index.ts`).
 7. **Decision traces record switch economics.** The `economics` object shows the evaluated payback figures and why the policy approved or blocked the switch (`src/policy.ts`).
 8. **Main calls, Jev, and sub-agents share the cost ceiling.** At the threshold, the router skips Jev and sends later calls and new sub-tasks to the cheapest tier their floors allow (`src/index.ts`, `src/delegate.ts`).
+9. **The first protected tool call is checked before execution.** A blocked main or child call raises the main session's floor and produces a `floor_guard` trace entry (`src/index.ts`, `src/floor-guard.ts`, `src/child-floor-guard.ts`).
 
 Each fix has regression tests in `test/`. `git diff policy-0.5.0 -- src` shows the exact code changes.

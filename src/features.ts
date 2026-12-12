@@ -59,6 +59,18 @@ function toolCalls(m: PiMessage): ToolCallBlock[] {
   return (m.content ?? []).filter((b): b is ToolCallBlock => b.type === "toolCall");
 }
 
+export function toolPaths(tool: string, input: { path?: unknown; file_path?: unknown; command?: unknown }, live = false): string[] {
+  if (PATH_TOOLS.has(tool)) {
+    const path = input.path ?? input.file_path;
+    return typeof path === "string" ? [path.replace(/\\/g, "/")] : [];
+  }
+  if ((tool === "bash" || (live && tool === "powershell")) && typeof input.command === "string") {
+    const words = input.command.split(/[\s;|&><"']+/);
+    return live ? words.filter(Boolean).map((path) => path.replace(/\\/g, "/")) : words.filter((word) => word.includes("/"));
+  }
+  return [];
+}
+
 /** Rough token count for text we have not yet seen usage for (about 4 characters per token). */
 export function roughTokens(text: string): number {
   return Math.ceil(text.length / 4);
@@ -68,17 +80,7 @@ export function extractFeatures(messages: PiMessage[], policy: Policy, { coldPre
   const calls = new Map<string, ToolCallBlock>();
   for (const m of messages) for (const c of toolCalls(m)) calls.set(c.id, c);
 
-  const paths = new Set<string>();
-  for (const c of calls.values()) {
-    if (!PATH_TOOLS.has(c.name)) continue;
-    const p = c.arguments.path ?? c.arguments.file_path;
-    if (typeof p === "string") paths.add(p.replace(/\\/g, "/"));
-  }
-  // Paths mentioned in shell commands count too (cat payments/x.py, sed -i ... auth/y.py).
-  for (const c of calls.values()) {
-    if (c.name !== "bash" || typeof c.arguments.command !== "string") continue;
-    for (const tok of c.arguments.command.split(/[\s;|&><"']+/)) if (tok.includes("/")) paths.add(tok);
-  }
+  const paths = new Set([...calls.values()].flatMap((c) => toolPaths(c.name, c.arguments)));
 
   // Walk tool results in order to build the run signals.
   let failedCommandsInRow = 0;

@@ -24,12 +24,18 @@ Engines return advice only. `decide()` in `src/policy.ts` is a pure function of 
 
 ## Two levels of routing
 
+The main session checks the paths in Pi's `tool_call` event against the tier of the model that requested the tool. A match raises the sticky floor before execution and persists it as a session entry. Below the floor, the handler blocks the tool and writes a `floor_guard` trace record. The next routing decision combines that floor with any floor in saved state or conversation history.
+
 | Level | When | Context the work receives | What it costs |
 |---|---|---|---|
 | 1. Between LLM calls | before every main-session request | Pi's own context, unchanged: system prompt, tools, full history. The plugin never rewrites the request (no `before_provider_request` handler). It chooses only the model and effort. | A model switch re-sends the whole prefix uncached to the new model (priced below). An effort change costs nothing extra on the Codex login. |
-| 2. Sub-tasks | when the agent calls the `delegate` tool | Only the written spec, plus three lines saying it's a sub-agent and must report back. The child is a separate `pi --mode json -p --no-session --no-extensions --no-skills` process. Search and review sub-tasks get read-only tools. | A cold start on the child's model: the spec, plus whatever the child reads. The parent's cache is untouched; it gains one tool result. Child usage is priced, added to the receipt and the cost ceiling, and reported to Pi with `appendUsage` (kind `subagent`). |
+| 2. Sub-tasks | when the agent calls the `delegate` tool | Only the written spec, plus three lines saying it's a sub-agent and must report back. The child is a separate `pi --mode json -p --no-session --no-extensions --no-skills` process. When routing is on, it explicitly loads the floor guard with `--extension`. Search and review sub-tasks get read-only tools. | A cold start on the child's model: the spec, plus whatever the child reads. The parent's cache is untouched; it gains one tool result. Child usage is priced, added to the receipt and the cost ceiling, and reported to Pi with `appendUsage` (kind `subagent`). |
 
 The policy picks the sub-task's tier from its kind (`delegate.byKind`), lifted to a floor when the spec names a protected path. Once the task reaches the cost ceiling, the sub-task uses the cheapest tier its floor allows. A sub-task has no warm prefix to lose, so it's the cheapest moment to use a cheaper model.
+
+The child guard checks each recognized path before the tool runs. When it blocks a call, the child emits a custom entry in Pi's JSON stream. The parent uses that entry to raise its own floor, write a `floor_guard` trace record with `child: true`, and report the blocked path in the delegate result.
+
+The guard matches paths by name. Its shell check splits command text into words and resolves relative paths from Pi's working directory. Symlinks, shell expansions, changes of directory within a command, and recursive searches rooted above protected directories can reach paths the guard misses. Commands that merely mention a protected path can also trigger it.
 
 ## Switch-cost model (`src/cost.ts`)
 
