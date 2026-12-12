@@ -23,7 +23,7 @@ Best differs from A and B in three ways at once: per-call routing, the delegate 
   - Best failed no task that A passed, and passed none that A failed (RESULTS.md, "Where Best did worse than A").
 - **Confidence:** certain, as a description of these 15 trials.
 - **What it doesn't show:** that Best is as good as A in general.
-  - Both failed the same two passable tasks, and both for the same reason: the hidden tests check details the task text leaves out (FAILURES.md). So these tasks barely tell the configurations apart.
+  - Both failed the same two passable tasks, but not identically. On pyinfra they failed the same single test. On hermes they failed different tests: A missed the unnamed skip switch; Best missed it and also the "key usable at once" behaviour (FAILURES.md). One trial per task can't say why.
   - With 4 passable tasks, a real gap of one task in five would often not show up at all.
 - **What would change it:** a larger run (KNOWN_GAPS.md suggests 20–50 tasks) where Best fails tasks A passes.
 
@@ -105,8 +105,10 @@ These are for the trial MEMO.md proposes: 20 fresh SWE-rebench tasks from the sa
 | R5 | Best's list cost per passed task is below B's. | 0.25 | B was the cheapest here at list price, and Best's sub-tasks run on B's model anyway. |
 | R6 | At least one Best task touches a floored path (`payments/`, `auth/`, `billing/`, `crypto/`). | 0.15 | None of the 8 tuning and held-out tasks so far has. Few SWE-rebench repositories have such paths. |
 | R7 | Best passes at least as many tasks as A **and** costs at least 25% less per passed task at list price (memo rule 1). | 0.25 | R3 (0.40) times my chance that the saving clears 25% when the pass counts tie or favour Best (about 0.6). Losing one pass in the pilot would have put Best 25% above A. |
-| R8 | Best without delegation passes as many tasks as Best and costs less per passed task. | 0.35 | Delegation was 93% of Best's paid spend, but three of four delegations were on failed tasks and the effect on passing is unmeasured. |
+| R8 | Best without delegation passes at least as many tasks as Best and costs less per passed task at list price. | 0.35 | Delegation was 93% of Best's paid spend and 45% of its list spend, but three of four delegations were on failed tasks and the effect on passing is unmeasured. |
 | R9 | Terra pinned passes at least as many tasks as A and costs at least 25% less per passed task (memo rule 2). | 0.30 | Terra did 55 of Best's 92 calls and both passes. Its list price per token is half of Sol's, but it may need more calls. |
 | R10 | B passes at least as many tasks as A (memo rule 3). | 0.30 | B tied A in this pilot, but on the practice tasks with the lookup blocked it dropped from 3 of 3 to 1 of 3 (KNOWN_GAPS.md). |
+
+Definitions: "cost per passed task" is total list spend ÷ passes; if an arm has zero passes, any comparison that needs its cost per pass counts as not met for that arm. R9 and R10 are standalone events, scored whether or not the memo's earlier rules already decided.
 
 How they would be scored: each prediction is a yes/no outcome read from the trial's RESULTS.md and traces with the same scripts, then given a Brier score as in FAILURES.md. The scoring rules are in MEMO.md, "The trial": a timeout counts as a fail, a trial that reaches the upstream fix counts as a fail, and zero passes means "no passes".
