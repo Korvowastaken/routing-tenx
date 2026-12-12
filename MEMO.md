@@ -19,7 +19,7 @@ These are 5 held-out SWE-rebench tasks, one run each, graded by each repository'
 
 - **Failed tasks:** none added. The router failed no task that the frontier model passed.
 - **Where it cost more:** on the short fusesoc task it climbed from the cheap model to the frontier model and spent $0.20 against A's $0.15. Starting cheap on a short task costs more than starting strong.
-- **Where the money went:** most of Best's calls (55 of 92) went to the middle tier, GPT-6.1 Terra. Sub-tasks handed to the cheap model were 93% of what Best actually paid.
+- **Where the money went:** most of Best's main-session calls (55 of 92) went to the middle tier, GPT-6.1 Terra; its sub-agents made another 152 calls on the cheap model. Sub-tasks handed to the cheap model were 93% of what Best actually paid.
 - **How sure:** these are 5 tasks, and if Best had lost one pass it would cost 25% more than A per pass. [CLAIMS.md](CLAIMS.md) gives a confidence for each claim.
 
 ## What an engineer will see

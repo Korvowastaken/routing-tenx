@@ -26,7 +26,7 @@ interface Advice { tier; effort; confidence /* 0..1 */; tierProbs?; rationale }
 
 The issue text itself is never sent. Tool output and the agent's note can still repeat it, so a planted sentence is harder to use but not impossible (KNOWN_GAPS.md). The answer maps to tiers: mechanical → cheap, routine → middle, hard → strong.
 - **Going down**, the router takes the cheapest tier whose share, counted with every tier below it, reaches 0.85.
-- **Going up**, only the hard share counts: 0.3 moves up one tier, and 0.6 goes straight to strong. Policy 0.5.0 brought in the middle tier on the way up, because in 0.4.0 practice runs every step-down that would have landed on the middle tier was held back by `notMidFix`.
+- **Going up**, only the hard share counts: 0.3 moves up one tier, and 0.6 goes straight to strong. Policy 0.5.0 brought in the middle tier on the way up, because in 0.4.0 practice runs all 9 step-downs that would have landed on the middle tier were held back: 5 by `notMidFix` and 4 by the quiet period after failing tests.
 
 **Advice only.** `decide()` in `src/policy.ts` is a pure function of features, advice, router state, spend, prices and the cache ledger.
 - **Precedence:** a floor, then the cost ceiling, then the switch cap, then the engine. No engine answer can go below a floor.
@@ -37,7 +37,7 @@ The issue text itself is never sent. Tool output and the agent's note can still 
 
 | Level | When | Context the work receives | What it costs |
 |---|---|---|---|
-| 1. Between LLM calls | before every main-session request | Pi's own context, unchanged: system prompt, tools, full history. The plugin has no `before_provider_request` handler and never rewrites the request; it picks only the model and effort. | A model switch sends the whole prefix uncached to the new model (priced below). An effort change costs nothing extra on the Codex login. |
+| 1. Between LLM calls | before every main-session request | Pi's own context, unchanged: system prompt, tools, full history. The plugin has no `before_provider_request` handler and never rewrites the request; it picks only the model and effort. | A model switch sends the whole prefix uncached to the new model (priced below), unless it returns to a model whose cache is still warm: 6 of the 8 held-out switches read nothing from cache, the 2 returns read 18% and 65% (RESULTS.md, "What each switch lost"). An effort change costs nothing extra on the Codex login. |
 | 2. Sub-tasks | when the agent calls `delegate` | Of the parent's conversation, only the written spec, with three lines saying it is a sub-agent that must report back. The child can still load project context files from the folder it runs in (KNOWN_GAPS.md). A separate `pi --mode json -p --no-session --no-extensions --no-skills` process, loading only the floor guard. Search and review sub-tasks get read-only tools. | A cold start on the child's model. The parent's cache is untouched and gains one tool result. Child usage is priced and counted on the receipt and the ceiling. |
 
 - **Sub-task tier:** set by its kind (`delegate.byKind`), and raised to a floor when the spec names a protected path. A sub-task has no warm prefix to lose, so it is the cheapest moment to use a cheaper model.

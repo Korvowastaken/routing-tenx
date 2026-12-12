@@ -63,7 +63,7 @@ Best differs from A and B in three ways at once: per-call routing, the delegate 
 - **Confidence:** high.
 - **Meaning:** the second level of routing, sending sub-tasks to the cheap model, is where Best's money went. Three of the four delegations were on tasks Best failed (hermes twice, ytmusicapi once). Whether a delegation saved anything can't be told from one run: there is no paired run without the tool (KNOWN_GAPS.md).
 
-### C5. Best was the fastest configuration. Supported, but this is the weakest of the cost and speed claims.
+### C5. Best had the lowest median agent time per task. Supported, but this is the weakest of the cost and speed claims.
 
 - **Evidence:** median agent time per task was Best 3.2 min, A 5.2 min, B 13.4 min. Median latency per call was Best 3.4 s, A 6.8 s, B 2.9 s.
 - **Confidence:** medium. Medians over 5 tasks move a lot if one task changes, and B's figure includes a 53.8-minute timeout.

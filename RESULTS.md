@@ -85,9 +85,9 @@ Across the 87 Best calls after each task's first call (the first call has no "st
 
 ## What each switch lost
 
-For every held-out model switch, from Best's own session file: how much warm prompt the old model had cached on its last call (the new model can't read it), how many thinking blocks from other models were in the history (Pi drops another model's thinking after a switch, so the new model never sees why earlier steps were taken), whether the API format changed (Pi converts the history), and what the new model's first call actually read from cache. That last column is measured; the dropped thinking follows Pi's documented behaviour, because the request Pi sent isn't recorded.
+For every held-out model switch, from Best's own session file: the size of the old model's last prompt (the most its cache could hold; the new model can't read that cache, and the old model's own cache reads are in its row of the session file), how many thinking blocks from other models were in the history (Pi drops another model's thinking after a switch, so the new model never sees why earlier steps were taken), whether the API format changed (Pi converts the history), and what the new model's first call actually read from cache. That last column is measured; the dropped thinking follows Pi's documented behaviour, because the request Pi sent isn't recorded.
 
-| Task | Call | Move | Warm prompt left on the old model | Other models' thinking blocks in history | API | New model's first call: cache read of prompt |
+| Task | Call | Move | Old model's last prompt (most its cache could hold) | Other models' thinking blocks in history | API | New model's first call: cache read of prompt |
 |---|---|---|---|---|---|---|
 | nesquena__hermes-webui-330_interface | 4 | deepseek-v4.1-flash → gpt-6.1-terra | 7,436 tokens | 2 | openai-completions → openai-codex-responses | 0 of 6,992 tokens (0%) |
 | pyinfra-dev__pyinfra-1679_interface | 3 | deepseek-v4.1-flash → gpt-6.1-terra | 6,691 tokens | 3 | openai-completions → openai-codex-responses | 0 of 7,522 tokens (0%) |
