@@ -331,7 +331,7 @@ out.push(`- At list price Best cost more than A on ${dearer.length} of ${ids.fil
 out.push(``);
 if (tasksDir) {
   out.push(`## Overlap with the maintainers' fix`, ``,
-    `Share of the merged fix's added source lines (15+ characters, tests, docs and changelogs left out) that appear word for word in what the agent wrote. The fix is read from each task's \`solution/solve.sh\` after the run; no agent sees it. A high share on a fix with several distinctive lines points to a model recalling the merged patch from training rather than working it out, and the hidden tests often check exactly those details (a name, a hash, a message).`, ``,
+    `Share of the merged fix's added source lines (15+ characters, tests, docs and changelogs left out) that appear word for word in what the agent wrote. The fix is read from each task's \`solution/solve.sh\` after the run; no agent sees it. A high share on a fix with several distinctive lines points to a model recalling the merged patch from training rather than working it out, and the hidden tests often check exactly those details (a name, a hash, a message). The search covers everything the agent tried to write (edit and write arguments, shell commands), including edits that failed or were later undone, so it is an upper bound on what reached the final diff.`, ``,
     `| Task | Lines | A | B | Best (which model wrote the matching lines) |`, `|---|---|---|---|---|`);
   const ov = (t) => !t ? "not run" : !t.overlap ? "n/a" : `${t.overlap.matched}/${t.overlap.total} (${t.passed ? "pass" : "fail"})`;
   for (const id of ids) {

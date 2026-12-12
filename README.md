@@ -36,7 +36,7 @@ A Pi extension that picks the model and reasoning effort for every LLM call, and
 
 ```bash
 npm ci && npm test && npm run typecheck   # unit tests for every policy rule, both engines, the cost model, the delegate tool
-node scripts/verify.mjs                   # recomputes RESULTS.md's pass counts and list costs, and the Brier score, from runs/ and runs/predictions/
+node scripts/verify.mjs                   # 27 checks: every per-task outcome and cost in RESULTS.md, the totals, and the Brier score, from runs/ and runs/predictions/
 ```
 
 Rebuilding RESULTS.md itself needs Harbor's job folders (`jobs/`, not committed: they hold Docker logs and login files). See "Run a configuration" below.

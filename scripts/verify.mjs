@@ -38,10 +38,12 @@ const got = {};
 for (const c of CONFIGS) {
   const tasks = readdirSync(join(ROOT, "runs", c));
   let passed = 0, passable = 0, list = 0, paid = 0;
+  const perTask = {};
   for (const t of tasks) {
     const dir = join(ROOT, "runs", c, t);
     const ok = Number(readFileSync(join(dir, "reward.txt"), "utf8").trim()) === 1;
     passed += ok; if (ok && oracle.includes(t)) passable++;
+    const before = { list, paid };
     for (const l of lines(join(dir, "pi-session.jsonl"))) {
       const e = JSON.parse(l);
       if (e.type === "message" && e.message?.role === "assistant" && e.message.usage) {
@@ -50,8 +52,11 @@ for (const c of CONFIGS) {
         const x = cost(e.model, e.provider, e.usage); list += x.list; paid += x.paid;
       }
     }
+    const res = JSON.parse(readFileSync(join(dir, "result.json"), "utf8"));
+    const outcome = res.exception_info?.exception_type === "AgentTimeoutError" ? "fail (agent timeout)" : ok ? "pass" : "fail";
+    perTask[t] = `${outcome}, ${money(paid - before.paid)} paid / ${money(list - before.list)} list`;
   }
-  got[c] = { tasks: tasks.length, passed, passable, list, paid };
+  got[c] = { tasks: tasks.length, passed, passable, list, paid, perTask };
 }
 
 const results = readFileSync(join(ROOT, "RESULTS.md"), "utf8");
@@ -67,6 +72,13 @@ CONFIGS.forEach((c, i) => {
   check(`${c} passes among the ${oracle.length} the reference fix passes`, passableRow?.[i], `${g.passable} / ${oracle.length}`);
   check(`${c} total spend, paid / list`, spendRow?.[i], `${money(g.paid)} / ${money(g.list)}`);
 });
+
+// Every per-task cell: outcome, paid and list cost.
+const taskRows = Object.fromEntries(results.split("\n").filter((l) => /^\| [\w.-]+__[\w.-]+ \|/.test(l) && !/^\| [\w.-]+__[\w.-]+ \| \d+ \|/.test(l)).map((l) => { const p = l.split("|").map((s) => s.trim()); return [p[1], p.slice(2, 5)]; }));
+for (const c of CONFIGS) for (const [t, want] of Object.entries(got[c].perTask)) {
+  const cell = taskRows[t]?.[CONFIGS.indexOf(c)] ?? "";
+  check(`${c} ${t}`, cell.split(", ").slice(0, 2).join(", "), want);
+}
 
 // Predictions: outcomes from the committed extract and lookups, then the Brier score.
 const P = { S1: 0.02, S2: 0.01, S3: 0.05 };
