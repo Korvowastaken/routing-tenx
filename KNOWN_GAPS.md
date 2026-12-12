@@ -1,18 +1,18 @@
 # Known gaps
 
-Every gap we know of, in the work and in the evidence. Draft of 9 December, written before the held-out runs; the held-out results will add to it.
+Every gap we know of, in the work and in the evidence. First written on 9 December, before the held-out runs. The section "The held-out run (11–12 December)" was added after them.
 
 ## Money and prices
 
 - **Most of the cost figures are estimates, not money spent.**
   - The strong model (GPT-6.2 Sol) ran on a ChatGPT subscription login (`openai-codex`). Its tokens cost $0 per token, and every dollar figure for it is the list price times the tokens reported.
   - DeepSeek and Jev ran through OpenRouter on about $10 of prepaid credit. Those figures are what OpenRouter reported billing.
-  - RESULTS.md shows both "paid" and "list".
+  - RESULTS.md shows both. "Paid" is the provider meter. "List" prices every token at one frozen rate sheet, `prices.yaml`; Jev isn't on that sheet, so its metered cost is used.
 - **Three price sources disagree for DeepSeek V4.1 Flash.**
   - `prices.yaml` uses DeepSeek's peak-hour list price ($0.30 input, $1.20 output per million), so in-run estimates aren't optimistic.
   - Pi's own catalog prices it lower.
   - OpenRouter's billed amount matches neither, call by call. On the tuning runs it averaged 0.82× of Pi's catalog figure, but single calls were up to about 3×, probably because OpenRouter sends each call to a different upstream host.
-  - RESULTS.md uses the billed amount. The receipt's "list-price estimate" uses `prices.yaml`.
+  - RESULTS.md's "paid" uses the billed amount. Its "list" and the receipt's "list-price estimate" both use `prices.yaml`. Before 12 December, RESULTS.md's list column used the billed amount for OpenRouter calls; that mixed two price sources, and it was fixed before the final results.
 - **The Codex login never reports cache-write tokens.** Uncached prompt tokens come back as plain input, which Pi prices at $2.00 per million. Our switch estimator prices them at OpenAI's $2.50 cache-write rate (from the API price page), so on cold Codex calls the estimate is about 25% above Pi's figure (`research/observed/README.md`).
 - **Harbor's `cost_usd` leaves out the router's own Jev calls and the delegate sub-agents.** `scripts/summarize.mjs` adds them back from the Pi session file, so RESULTS.md's totals are higher than Harbor's.
 
@@ -42,6 +42,36 @@ Every gap we know of, in the work and in the evidence. Draft of 9 December, writ
   - Best inherits the same advantage only on the calls it routes to DeepSeek.
   - We don't tune the policy toward this: steering edits to the model that remembers more would score better here and mean nothing elsewhere.
 
+## The held-out run (11–12 December)
+
+The full account of each failure is in FAILURES.md. These are the gaps it leaves in the evidence.
+
+- **The router was frozen; the harness wasn't.**
+  - The policy, router code, prices and tests are unchanged since tag `policy-0.5.0`, which was set before the held-out ids were known. The last policy change was on 10 December. `git diff policy-0.5.0..HEAD -- src policy.yaml prices.yaml test package.json` covers the run.
+  - During the run, I changed how the adapter installs Pi, the setup timeouts, how a timeout is counted, and when the code-host block is lifted. These changes are listed in FAILURES.md, section 3. Each applied to A, B and Best alike, and none changed a model, the policy or the grading.
+  - So the 15 scored trials didn't all run under the same adapter revision (start times are in `runs/heldout-index.json`):
+    - Five ran on 11 December, before the install fixes: hermes for all three configurations, pyinfra Best and copier A. The install fixes affect only how Pi gets into the container.
+    - Twelve were graded with the code-host block still on. Only the three fusesoc trials (from 10:42 UTC on 12 December) were graded with it lifted. I checked every test log: only fusesoc's tests use the network, and fusesoc was rerun for all three configurations after the fix.
+- **One task can't be passed in this environment.** ytmusicapi-909 needs a YouTube Music login and live API access in its tests. The maintainers' own fix scores the same 22 of 39 that all three configurations scored (`runs/oracle/`). RESULTS.md shows the pass count over all 5 tasks and over the 4 passable ones.
+- **The code-host block can be bypassed.**
+  - It points hostnames at 0.0.0.0 in `/etc/hosts`. Docker Desktop also gives containers an HTTP proxy (192.168.65.7:3128), and on ytmusicapi B found it and cloned the upstream repo through it. Its fix matched the merged patch on 20 of 20 lines.
+  - No pass count changed, because that task can't be passed here. No other trial used the proxy.
+  - A real fix would be network policy: drop all outbound traffic except the model APIs, and unset proxy variables. The agent runs as root, so the fix has to live outside the container.
+  - RESULTS.md flags any command that sets a proxy.
+- **The held-out index was rebuilt after the runs.** PREDICTIONS.md promised `runs/heldout-index.json` before the first held-out run. It was written on 12 December, from every job folder Harbor created (FAILURES.md, section 1). It is complete, but it can't prove it was fixed in advance.
+- **The predictions name an older plugin.** PREDICTIONS.md scores the plugin at the `interim` tag (policy 0.3.0). The runs used policy 0.5.0. The code paths the three tests read are the same in both (FAILURES.md, section 1).
+- **Three non-events can't test calibration.** All three predictions were low (0.01–0.05) and none happened, so the Brier score of 0.0010 shows the risks weren't overstated, nothing more.
+- **Most of Best's spend was in delegated sub-tasks.** Four delegations made 152 DeepSeek calls: $0.2261 of Best's $0.2437 paid. There is no paired run of Best without the delegate tool, so the pilot can't say whether delegation saved or cost money (CLAIMS.md, C4).
+- **The middle tier did most of Best's work.** 55 of 92 calls went to GPT-6.1 Terra. Best's results are mostly Terra's results, which a run pinned to Terra would show.
+- **The estimator prices a return to a model as cold.** It doesn't track the cache of a model it has left. On ytmusicapi, a step back up to Terra found 12,416 of 19,017 prompt tokens still cached, and was priced at about twice what it cost. Step-ups don't use the estimate (they follow the engine bars), so no decision changed, but a step-down's payback check could be too cautious.
+- **A command can run forever.** Pi's bash tool has no default time limit. B's `grep -rn ... /` on pyinfra ran until the 50-minute agent limit. Nothing in the policy limits a tool call's run time.
+- **Defects found in review after the run.** An independent review of the code on 12 December found four gaps. None was triggered in any held-out trial: there were no compactions, no floored paths, no ceiling hits, and edits were made with `edit`/`write`. They are listed in POLICY.md, "Changes after the held-out run", with their fixes.
+  1. After a compaction, the floor is recomputed from visible history, so a protected path cut by the compaction loses its floor. This is the mechanism behind prediction S1.
+  2. After a compaction, the cache ledger could be restored from the saved state.
+  3. The $3.00 ceiling was checked after the switch cap.
+  4. `notMidFix` didn't count edits made through bash.
+- **The data Jev sees.** The issue text itself is never sent to Jev, but clipped tool outputs and the agent's own notes are, and they can repeat issue text. The decision trace stores the same features.
+
 ## The switch estimates
 
 - **They underestimate uncached tokens.** The estimator assumes a warm model reads its whole cached prefix. In practice the provider served only 80–87% of prompt tokens from cache. After we fixed the output guess (DESIGN.md), whole-task estimates on the tuning runs landed between 0.63× and 1.05× of the cost reported afterwards.
@@ -50,7 +80,7 @@ Every gap we know of, in the work and in the evidence. Draft of 9 December, writ
 
 ## The evidence
 
-- **The held-out run is a pilot, not a ranking.** It has 5 tasks with one trial per configuration. Each task moves the pass rate by 20 points, and a single run can't separate luck from consistency (pass@1 is pass^1). Anthropic's guidance on agent evals suggests 20–50 tasks for firm conclusions. RESULTS.md reports per-task outcomes, and CLAIMS.md claims nothing that one task flipping would undo.
+- **The held-out run is a pilot, not a ranking.** It has 5 tasks (4 passable here) with one trial per configuration. Each task moves the pass rate by 20 points, and a single run can't separate luck from consistency (pass@1 is pass^1). Anthropic's guidance on agent evals suggests 20–50 tasks for firm conclusions. RESULTS.md reports per-task outcomes, and CLAIMS.md claims nothing that one task flipping would undo.
 - **Tuning was small.** We tuned the policy on three SWE-rebench tasks (markdownify-200, black-4952, isort-2491), one run per configuration, and tuned the Jev question on 54 steps from those same runs. These numbers set the bars (0.85 down, 0.3 up), the `notMidFix` rule and the output estimate.
 - **One run per task and configuration.** Models vary from run to run, and a single pass or fail is weak evidence about any one task.
 - **On the tuning tasks, routing didn't beat the cheap model.**
